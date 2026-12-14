@@ -1,0 +1,285 @@
+class_name Aparo
+extends Node
+## O combate curto com aparo (GDD, "Aparo e contra-ataque", inspirado em Clair Obscur: Expedition 33).
+## O monstro anuncia cada golpe com um anel no chão que encolhe até o momento do impacto (e um brilho e um
+## som antes). Apertar no impacto: APARO (janela curta, ~100 ms) evita e carrega o contra-ataque; ESQUIVA
+## (janela larga, ~250 ms) só evita. O Golpe Dourado pede SALTO (outra tecla). Fintas atrasam o golpe.
+## O aparo é bônus, nunca requisito: quem decide a vitória é a Procissão (Escolta contra Força).
+##
+## Teclas: Espaço / J / clique esquerdo = aparar; W / ↑ / K / clique direito = saltar.
+## Durante os golpes a velocidade é sempre 1x (a partida não acelera o combate).
+
+const JANELA_APARO := 0.05 ## ± segundos (janela de 100 ms)
+const JANELA_ESQUIVA := 0.125 ## ± segundos (janela de 250 ms)
+const PREPARO := 0.95 ## do anel aparecer até o impacto
+const PREPARO_RAPIDO := 0.6
+const FINTA := 0.32 ## quanto a finta segura o golpe
+
+var tabuleiro: Tabuleiro
+var hud: HUD
+var fator_janela := 1.0 ## Broquel de Cobre: 1,3
+var automatico := false ## teste: aperta sozinho (segue `roteiro`, ou apara tudo)
+var roteiro: Array = []
+var ultimo_resultado: Array = []
+
+var _monstro: SpriteMundo
+var _anel: MeshInstance3D
+var _mat_anel: StandardMaterial3D
+var _escutando := false
+var _apertou_em := -1.0
+var _apertou := ""
+var _relogio0 := 0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _agora() -> float:
+	return float(Time.get_ticks_usec() - _relogio0) / 1000000.0
+
+
+func _input(event: InputEvent) -> void:
+	if not _escutando or _apertou != "":
+		return
+	var acao := ""
+	if event.is_action_pressed("aparar"):
+		acao = "aparar"
+	elif event.is_action_pressed("saltar"):
+		acao = "saltar"
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			acao = "aparar"
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			acao = "saltar"
+	if acao != "":
+		_apertou = acao
+		_apertou_em = _agora()
+		get_viewport().set_input_as_handled()
+		if tabuleiro and tabuleiro.caravana:
+			tabuleiro.caravana.guarda_alta()
+
+
+## Roda o combate e devolve um resultado por golpe ("perfeito", "esquiva", "salto" ou "acerto").
+func combate(c: Dictionary) -> Array:
+	var resultados: Array = []
+	var golpes: int = c["golpes"]
+	var casa: int = c["casa"]
+	var dourados: Array = c.get("dourados", [])
+	var fintas: bool = c.get("fintas", false)
+	var rapido: bool = c.get("rapido", false)
+	var car := tabuleiro.caravana
+	car.parar()
+	car.assustar()
+	_mostrar_monstro(c)
+	var nome := "REVOADA DE CORVOS!" if c["tipo"] == "revoada" else (
+		"O ESPANTALHO ATACA!" if c["tipo"] == "espantalho" else Cartas.nome(String(c.get("id", ""))).to_upper() + "!")
+	hud.faixa(nome, Color("#e9a19a"), 0.6, Estilo.F_GRANDE,
+		"Escolta %d contra Força %d" % [int(c["escolta"]), int(c["forca"])] if c["tipo"] == "covil" else
+		("SALTE no impacto (W ou clique direito)" if c["tipo"] == "espantalho" else "Apare no impacto (Espaço)"))
+	await get_tree().create_timer(0.85).timeout
+	car.soltar_pose()
+	for k in golpes:
+		var dourado: bool = dourados.has(k)
+		var finta := fintas and k % 2 == 1
+		var r: String = await _golpe(car, dourado, finta, rapido, k)
+		resultados.append(r)
+		await get_tree().create_timer(0.18 if rapido else 0.3).timeout
+	var todos := golpes > 0
+	for r in resultados:
+		if r != "perfeito" and r != "salto":
+			todos = false
+	if todos and c["tipo"] == "covil":
+		hud.faixa("CONTRA-ATAQUE!", Estilo.BRILHO_CLARO, 0.5, Estilo.F_GRANDE)
+		Som.efeito("contra_ataque")
+		car.golpear()
+		await get_tree().create_timer(0.12).timeout
+		if _monstro:
+			_monstro.clarao(0.3)
+			_monstro.tocar("ferido", false)
+		await get_tree().create_timer(0.5).timeout
+	_esconder_monstro()
+	car.soltar_pose()
+	ultimo_resultado = resultados
+	return resultados
+
+
+func _golpe(car: Caravana, dourado: bool, finta: bool, rapido: bool, k: int) -> String:
+	var preparo := PREPARO_RAPIDO if rapido else PREPARO
+	var alvo := car.posicao_escolta()
+	_mostrar_anel(alvo, dourado)
+	_relogio0 = Time.get_ticks_usec()
+	var impacto := preparo + (FINTA if finta else 0.0)
+	_apertou = ""
+	_apertou_em = -1.0
+	_escutando = true
+	var avisou := false
+	var saltou := false
+	var monstro_de := _monstro.global_position if _monstro else Vector3.ZERO
+	while true:
+		var t := _agora()
+		# o anel encolhe até o impacto (a finta segura no meio do caminho)
+		var prog := 0.0
+		if finta:
+			var meio := preparo * 0.6
+			if t < meio:
+				prog = 0.6 * t / meio
+			elif t < meio + FINTA:
+				prog = 0.6
+			else:
+				prog = 0.6 + 0.4 * (t - meio - FINTA) / (preparo - meio)
+		else:
+			prog = t / preparo
+		prog = clampf(prog, 0.0, 1.0)
+		var raio := lerpf(1.25, 0.26, prog)
+		_anel.scale = Vector3(raio, 0.06, raio)
+		_mat_anel.albedo_color.a = lerpf(0.5, 1.0, prog)
+		if not avisou and t >= impacto - 0.35:
+			avisou = true
+			Som.efeito("aviso", 0.0, 1.25 if dourado else 1.0)
+			if _monstro:
+				_monstro.clarao(0.12)
+				if _monstro.animacoes.has("salto"):
+					_monstro.tocar("salto", false)
+				else:
+					_monstro.tocar("ataque", false)
+		if _monstro and not saltou and t >= impacto - 0.16:
+			saltou = true
+			var tw := _monstro.create_tween()
+			tw.tween_property(_monstro, "global_position", alvo.lerp(monstro_de, 0.3) + Vector3(0, 0.15, 0), 0.16)
+		if automatico and _apertou == "" and t >= impacto - 0.01:
+			var quer: String = roteiro[k] if k < roteiro.size() else ("salto" if dourado else "perfeito")
+			if quer != "acerto":
+				_apertou = "saltar" if quer == "salto" else "aparar"
+				_apertou_em = impacto + (0.09 if quer == "esquiva" else 0.0)
+				car.guarda_alta()
+		if t >= impacto + JANELA_ESQUIVA * fator_janela + 0.02:
+			break
+		await get_tree().process_frame
+	_escutando = false
+	var r := "acerto"
+	if _apertou != "":
+		var dt := absf(_apertou_em - impacto)
+		if dourado:
+			if _apertou == "saltar" and dt <= JANELA_ESQUIVA * fator_janela:
+				r = "salto"
+		elif _apertou == "aparar":
+			if dt <= JANELA_APARO * fator_janela:
+				r = "perfeito"
+			elif dt <= JANELA_ESQUIVA * fator_janela:
+				r = "esquiva"
+	_feedback(r, alvo, dourado)
+	_anel.visible = false
+	if _monstro:
+		var volta := _monstro.create_tween()
+		volta.tween_property(_monstro, "global_position", monstro_de, 0.2)
+		_monstro.tocar("parado")
+	await get_tree().create_timer(0.12).timeout
+	car.soltar_pose()
+	return r
+
+
+func _feedback(r: String, alvo: Vector3, dourado: bool) -> void:
+	var tela := _na_tela(alvo + Vector3(0, 1.0, 0))
+	match r:
+		"perfeito", "salto":
+			Som.efeito("salto" if r == "salto" else "aparo")
+			hud.pipoca("PERFEITO!" if r == "perfeito" else "SALTO!", tela, Color("#ffffff"), Estilo.F_GRANDE)
+			if tabuleiro.caravana.escolta:
+				tabuleiro.caravana.escolta.clarao(0.2)
+			tabuleiro._anel(alvo + Vector3(0, 0.3, 0), Color(1, 1, 1, 1), 0.2, 1.4, 0.25)
+			if _monstro:
+				_monstro.clarao(0.25)
+			_camera_lenta(0.15)
+		"esquiva":
+			Som.efeito("esquiva")
+			hud.pipoca("ESQUIVA", tela, Color("#bfe6ff"), Estilo.F_MEDIA)
+		_:
+			Som.efeito("acerto")
+			hud.pipoca("ACERTOU" if not dourado else "ERROU O SALTO", tela, Estilo.FERVOR_CLARO, Estilo.F_MEDIA)
+			_tremer()
+
+
+func _na_tela(p: Vector3) -> Vector2:
+	var vp := tabuleiro.get_viewport()
+	var cont := vp.get_parent() as SubViewportContainer
+	var esc := float(cont.stretch_shrink) if cont else 3.0
+	return tabuleiro.camera.unproject_position(p) * esc
+
+
+func _camera_lenta(duracao: float) -> void:
+	Engine.time_scale = 0.25
+	await get_tree().create_timer(duracao, true, false, true).timeout
+	Engine.time_scale = 1.0
+
+
+func _tremer() -> void:
+	var c := tabuleiro.camera
+	var base := CameraDiorama.ALVO_PADRAO
+	var t := create_tween()
+	for k in 4:
+		t.tween_property(c, "alvo", base + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12)), 0.03)
+	t.tween_property(c, "alvo", base, 0.04)
+
+
+func _mostrar_anel(pos: Vector3, dourado: bool) -> void:
+	if _anel == null:
+		_anel = MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = 0.86
+		t.outer_radius = 1.0
+		t.rings = 32
+		t.ring_segments = 4
+		_anel.mesh = t
+		_mat_anel = StandardMaterial3D.new()
+		_mat_anel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat_anel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_anel.no_depth_test = true
+		_mat_anel.render_priority = 5
+		_anel.material_override = _mat_anel
+		_anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tabuleiro.add_child(_anel)
+	_mat_anel.albedo_color = Color("#f0c64a") if dourado else Color("#ff6a4a")
+	_anel.global_position = pos + Vector3(0, 0.05, 0)
+	_anel.visible = true
+
+
+func _mostrar_monstro(c: Dictionary) -> void:
+	if c["tipo"] != "covil":
+		return
+	var tipo: String = c.get("monstro", "lobo")
+	var caminho := "res://assets/sprites/%s_sheet.png" % tipo
+	if not ResourceLoader.exists(caminho):
+		return
+	_monstro = SpriteMundo.new()
+	tabuleiro.add_child(_monstro)
+	if tipo == "goblin":
+		_monstro.configurar(load(caminho), Vector2i(20, 20), 18,
+			{"parado": [0, 2, 380], "ataque": [1, 3, [120, 160, 200]], "ferido": [2, 1, 300]})
+	else:
+		_monstro.configurar(load(caminho), Vector2i(32, 24), 22,
+			{"parado": [0, 2, 420], "salto": [1, 3, [160, 200, 160]], "ferido": [2, 1, 300]})
+	var i: int = c["casa"]
+	var peca := tabuleiro.posicao_da_peca(i)
+	var estrada := tabuleiro.ponto_estrada(i)
+	_monstro.global_position = peca.lerp(estrada, 0.45)
+	var cam := tabuleiro.camera
+	var para_caravana := tabuleiro.caravana.posicao_escolta() - _monstro.global_position
+	_monstro.espelhar = para_caravana.dot(cam.direita_no_chao()) < 0.0
+	if c.get("id", "") in ["cripta", "harpias", "mimico", "dragao"]:
+		_monstro.parametro("tom", {"cripta": Vector3(0.7, 1.1, 1.1), "harpias": Vector3(1.2, 0.9, 1.3),
+			"mimico": Vector3(1.3, 1.0, 0.6), "dragao": Vector3(1.4, 0.6, 0.4)}[c["id"]])
+	_monstro.scale = Vector3.ONE * (1.5 if c.get("id", "") == "dragao" else 1.0)
+	_monstro.tocar("parado")
+	var pos_final := _monstro.position
+	_monstro.position += Vector3(0, -0.5, 0)
+	_monstro.create_tween().tween_property(_monstro, "position", pos_final, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _esconder_monstro() -> void:
+	if _monstro:
+		var m := _monstro
+		_monstro = null
+		var t := m.create_tween()
+		t.tween_method(func(v: float) -> void: m.parametro("opacidade", v), 1.0, 0.0, 0.3)
+		t.tween_callback(m.queue_free)
