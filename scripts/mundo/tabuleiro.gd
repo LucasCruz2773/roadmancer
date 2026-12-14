@@ -44,7 +44,7 @@ var _calor: Array[float] = [] ## brilho de descanso da estrada (sobe com as pass
 var _lampioes: Array[Node3D] = []
 var _numeros: Array[Label3D] = []
 var _molduras: Array[Node3D] = []
-var _validas: Array[MeshInstance3D] = []
+var _validas: Array[Node3D] = []
 var _domos: Array[Node3D] = []
 var _auras: Array[Node3D] = []
 var _nevoas: Array[ShaderMaterial] = [] ## os volumes da Bruma (mar embaixo, borda, chão)
@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_animar_olhos()
 	if _mat_valida:
-		var a := 0.1 + 0.07 * sin(_t * 5.0) # as casas que servem respiram de leve (sem virar um tabuleiro amarelo)
+		var a := 0.45 + 0.25 * sin(_t * 5.0) # a moldura das casas que servem respira
 		_mat_valida.albedo_color.a = a
 
 
@@ -316,7 +316,18 @@ func _criar_casa(i: int) -> void:
 		_mat_valida.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_mat_valida.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_mat_valida.albedo_color = Color(1.0, 0.85, 0.45, 0.3)
-	var valida := Kit.plano(casa, Vector2(lado, lado), Vector3(0, 0.03, 0), _mat_valida)
+	# "pode pôr aqui": só uma moldura fina na beira da casa (encher a casa de cor deixava o tabuleiro amarelo)
+	var valida := Node3D.new()
+	valida.position = Vector3(0, 0.035, 0)
+	casa.add_child(valida)
+	var m_lado := lado - 0.16
+	for k in 4:
+		var horizontal := k < 2
+		var sinal := -1.0 if k % 2 == 0 else 1.0
+		var tam_b := Vector3(m_lado, 0.012, 0.04) if horizontal else Vector3(0.04, 0.012, m_lado)
+		var pos_b := Vector3(0, 0, sinal * m_lado * 0.5) if horizontal else Vector3(sinal * m_lado * 0.5, 0, 0)
+		var barra := Kit.bloco(valida, tam_b, pos_b, _mat_valida)
+		barra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	valida.visible = false
 	_validas.append(valida)
 	_domos.append(null)

@@ -42,6 +42,7 @@ func _ready() -> void:
 	add_child(Moldura.new())
 	_montar_logo()
 	_montar_menu()
+	_avisar_pronto()
 	var pasta := Entrada.argumento("--captura=")
 	if pasta != "":
 		await get_tree().create_timer(2.4).timeout
@@ -55,6 +56,13 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(pasta.path_join("m02_opcoes.png"))
 		print("captura: m02_opcoes")
 		get_tree().quit()
+
+
+## Dois quadros desenhados depois: a tela de carregamento pode sumir.
+func _avisar_pronto() -> void:
+	for k in 3:
+		await RenderingServer.frame_post_draw
+	Carregando.pronto()
 
 
 func _process(delta: float) -> void:
@@ -190,13 +198,13 @@ func _jogar() -> void:
 
 func _continuar() -> void:
 	if Jogo.continuar_jornada():
-		get_tree().change_scene_to_file(Jogo.CENA_PARTIDA)
+		Carregando.ir_para(Jogo.CENA_PARTIDA)
 
 
 func _comecar(guia: String) -> void:
 	Jogo.apagar_jornada()
 	Jogo.nova_run(guia)
-	get_tree().change_scene_to_file(Jogo.CENA_PARTIDA)
+	Carregando.ir_para(Jogo.CENA_PARTIDA)
 
 
 func _opcoes() -> void:

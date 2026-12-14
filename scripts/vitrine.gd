@@ -21,6 +21,7 @@ var _pagina := 0
 
 
 func _ready() -> void:
+	Carregando.pronto.call_deferred()
 	_container = SubViewportContainer.new()
 	_container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_container.stretch = true

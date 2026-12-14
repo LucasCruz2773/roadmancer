@@ -114,6 +114,10 @@ no teste (`tests/teste_regras.gd`).
   estrada em perspectiva que sai pela base e serpenteia sob o nome) e o menu JOGAR, CONTINUAR, OPÇÕES, SAIR.
 - **Continuar**: a jornada é salva em `user://jornada.sav` no começo de cada Etapa e apagada quando acaba.
 - O jogo **abre em tela cheia** (F11 ou Alt+Enter alternam; a escolha fica salva).
+- **Tela de carregamento** (pedido de 14/12/2026: "para não ficar cinza"): o boot do Godot mostra o logo no
+  fundo da noite e emenda na tela de carregamento do jogo (o logo animado, uma estrada que acende como barra
+  de progresso, com a lanterna da caravana andando e os postes acendendo, vagalumes e uma dica). Ela cobre o
+  começo e cada troca de cena (a cena nova carrega em segundo plano e avisa quando já desenhou).
 
 ## Ainda não feito (próximos passos)
 - Salvar no meio de uma Etapa (hoje é no começo dela); os 9 idiomas; aparo automático e janela ajustável (acessibilidade); controle completo

@@ -13,6 +13,7 @@ var bonecos := {}
 
 
 func _ready() -> void:
+	Carregando.pronto.call_deferred()
 	var cont := SubViewportContainer.new()
 	cont.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cont.stretch = true

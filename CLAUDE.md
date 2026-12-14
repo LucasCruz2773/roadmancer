@@ -26,7 +26,10 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
   trocam a página, P testa o pop-up).
 - Autoloads: `Entrada` (ações de teclado/controle; modo de teste; tela cheia), `Som` (escada sonora
   pentatônica e efeitos), `Jogo` (a run atual, o progresso e as opções em `user://progresso.cfg`, a jornada
-  salva em `user://jornada.sav`), `MCPRuntime` (plugin MCP).
+  salva em `user://jornada.sav`), `Carregando` (a tela de carregamento: troque de cena com
+  `Carregando.ir_para(cena)` e, na cena nova, chame `Carregando.pronto()` quando o primeiro quadro estiver
+  pronto), `MCPRuntime` (plugin MCP). O boot usa `assets/ui/splash.png` (gerada por
+  `tools/splash_roadmancer.lua`) e o fundo padrão é a noite (`#0a1116`), nunca o cinza do Godot.
 
 ### Regras (scripts/regras, sem tela)
 - `Cartas` (`cartas.gd`): as 40 cartas, 12 amuletos, Constelações, edições e Guias, com os números do GDD.
@@ -88,6 +91,6 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
 - Prints automáticos (janela pequena no canto, sem foco, sem som):
   `Godot --path . --audio-driver Dummy res://scenes/partida.tscn -- --captura=<pasta>` (Etapa 1 com
   Tríade, Feira, Etapa 2 com o aparo no Covil); também `menu_principal.tscn` (menu e opções),
-  `vitrine.tscn` e `testes/teste_bonecos.tscn`.
+  `vitrine.tscn`, `testes/teste_bonecos.tscn` e `testes/teste_carregando.tscn`.
 - Mouse de verdade (arrastar carta, clicar carta e casa, desfazer):
   `Godot --path . --audio-driver Dummy res://scenes/partida.tscn -- --captura=<pasta> --teste-mouse`.

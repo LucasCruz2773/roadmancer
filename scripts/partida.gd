@@ -88,6 +88,7 @@ func _ready() -> void:
 	hud.limpar_placar()
 	hud.modo_tracar(false)
 	await arte.preparar(Cartas.CARTAS.keys())
+	Carregando.pronto()
 	if _pasta != "":
 		if Entrada.argumento("--teste-mouse") != "" or "--teste-mouse" in OS.get_cmdline_user_args():
 			_teste_mouse()
@@ -1113,10 +1114,10 @@ func _fim(vitoria: bool) -> void:
 	var nova := Estilo.botao("NOVA JORNADA", Estilo.F_NORMAL, Estilo.BRILHO_CLARO)
 	nova.pressed.connect(func() -> void:
 		Jogo.nova_run(run.guia)
-		get_tree().reload_current_scene())
+		Carregando.ir_para(Jogo.CENA_PARTIDA))
 	h.add_child(nova)
 	var menu := Estilo.botao("MENU", Estilo.F_NORMAL)
-	menu.pressed.connect(func() -> void: get_tree().change_scene_to_file(Jogo.CENA_MENU))
+	menu.pressed.connect(func() -> void: Carregando.ir_para(Jogo.CENA_MENU))
 	h.add_child(menu)
 	if _pasta != "":
 		await _print("p20_fim")
