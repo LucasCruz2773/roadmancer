@@ -22,7 +22,7 @@ var automatico := false ## teste: aperta sozinho (segue `roteiro`, ou apara tudo
 var roteiro: Array = []
 var ultimo_resultado: Array = []
 
-var _monstro: SpriteMundo
+var _monstro: Boneco
 var _anel: MeshInstance3D
 var _mat_anel: StandardMaterial3D
 var _escutando := false
@@ -72,6 +72,7 @@ func combate(c: Dictionary) -> Array:
 	car.parar()
 	car.assustar()
 	_mostrar_monstro(c)
+	_enquadrar(car)
 	var nome := "REVOADA DE CORVOS!" if c["tipo"] == "revoada" else (
 		"O ESPANTALHO ATACA!" if c["tipo"] == "espantalho" else Cartas.nome(String(c.get("id", ""))).to_upper() + "!")
 	hud.faixa(nome, Color("#e9a19a"), 0.6, Estilo.F_GRANDE,
@@ -93,13 +94,13 @@ func combate(c: Dictionary) -> Array:
 		hud.faixa("CONTRA-ATAQUE!", Estilo.BRILHO_CLARO, 0.5, Estilo.F_GRANDE)
 		Som.efeito("contra_ataque")
 		car.golpear()
-		await get_tree().create_timer(0.12).timeout
+		await get_tree().create_timer(0.3).timeout
 		if _monstro:
-			_monstro.clarao(0.3)
-			_monstro.tocar("ferido", false)
+			_monstro.acao("ferido")
 		await get_tree().create_timer(0.5).timeout
 	_esconder_monstro()
-	car.soltar_pose()
+	car.fim_do_combate()
+	tabuleiro.camera.voltar()
 	ultimo_resultado = resultados
 	return resultados
 
@@ -138,11 +139,8 @@ func _golpe(car: Caravana, dourado: bool, finta: bool, rapido: bool, k: int) -> 
 			avisou = true
 			Som.efeito("aviso", 0.0, 1.25 if dourado else 1.0)
 			if _monstro:
-				_monstro.clarao(0.12)
-				if _monstro.animacoes.has("salto"):
-					_monstro.tocar("salto", false)
-				else:
-					_monstro.tocar("ataque", false)
+				_monstro.clarao(0.12, Color(1.0, 0.95, 0.85))
+				_monstro.acao("bote")
 		if _monstro and not saltou and t >= impacto - 0.16:
 			saltou = true
 			var tw := _monstro.create_tween()
@@ -172,8 +170,7 @@ func _golpe(car: Caravana, dourado: bool, finta: bool, rapido: bool, k: int) -> 
 	_anel.visible = false
 	if _monstro:
 		var volta := _monstro.create_tween()
-		volta.tween_property(_monstro, "global_position", monstro_de, 0.2)
-		_monstro.tocar("parado")
+		volta.tween_property(_monstro, "global_position", monstro_de, 0.25).set_delay(0.08)
 	await get_tree().create_timer(0.12).timeout
 	car.soltar_pose()
 	return r
@@ -185,16 +182,17 @@ func _feedback(r: String, alvo: Vector3, dourado: bool) -> void:
 		"perfeito", "salto":
 			Som.efeito("salto" if r == "salto" else "aparo")
 			hud.pipoca("PERFEITO!" if r == "perfeito" else "SALTO!", tela, Color("#ffffff"), Estilo.F_GRANDE)
-			if tabuleiro.caravana.escolta:
-				tabuleiro.caravana.escolta.clarao(0.2)
+			tabuleiro.caravana.aparou()
 			tabuleiro._anel(alvo + Vector3(0, 0.3, 0), Color(1, 1, 1, 1), 0.2, 1.4, 0.25)
 			if _monstro:
-				_monstro.clarao(0.25)
+				_monstro.acao("ferido")
 			_camera_lenta(0.15)
 		"esquiva":
+			tabuleiro.caravana.esquivou()
 			Som.efeito("esquiva")
 			hud.pipoca("ESQUIVA", tela, Color("#bfe6ff"), Estilo.F_MEDIA)
 		_:
+			tabuleiro.caravana.ferida()
 			Som.efeito("acerto")
 			hud.pipoca("ACERTOU" if not dourado else "ERROU O SALTO", tela, Estilo.FERVOR_CLARO, Estilo.F_MEDIA)
 			_tremer()
@@ -214,12 +212,15 @@ func _camera_lenta(duracao: float) -> void:
 
 
 func _tremer() -> void:
-	var c := tabuleiro.camera
-	var base := CameraDiorama.ALVO_PADRAO
-	var t := create_tween()
-	for k in 4:
-		t.tween_property(c, "alvo", base + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12)), 0.03)
-	t.tween_property(c, "alvo", base, 0.04)
+	tabuleiro.camera.tremer(0.1)
+
+
+## A câmera chega perto da briga: o meio entre a escolta e o monstro (ou a caravana, nos eventos).
+func _enquadrar(car: Caravana) -> void:
+	var centro := car.posicao_escolta()
+	if _monstro:
+		centro = centro.lerp(_monstro.global_position, 0.5)
+	tabuleiro.camera.focar(centro + Vector3(0, 0.35, 0), 11.0)
 
 
 func _mostrar_anel(pos: Vector3, dourado: bool) -> void:
@@ -248,38 +249,58 @@ func _mostrar_monstro(c: Dictionary) -> void:
 	if c["tipo"] != "covil":
 		return
 	var tipo: String = c.get("monstro", "lobo")
-	var caminho := "res://assets/sprites/%s_sheet.png" % tipo
-	if not ResourceLoader.exists(caminho):
-		return
-	_monstro = SpriteMundo.new()
+	_monstro = Boneco.criar(tipo, 1.6 if tipo == "dragao" else 1.0)
 	tabuleiro.add_child(_monstro)
-	if tipo == "goblin":
-		_monstro.configurar(load(caminho), Vector2i(20, 20), 18,
-			{"parado": [0, 2, 380], "ataque": [1, 3, [120, 160, 200]], "ferido": [2, 1, 300]})
-	else:
-		_monstro.configurar(load(caminho), Vector2i(32, 24), 22,
-			{"parado": [0, 2, 420], "salto": [1, 3, [160, 200, 160]], "ferido": [2, 1, 300]})
+	# o monstro sai do lado da toca e para de frente para a escolta (não em cima da carroça)
 	var i: int = c["casa"]
-	var peca := tabuleiro.posicao_da_peca(i)
-	var estrada := tabuleiro.ponto_estrada(i)
-	_monstro.global_position = peca.lerp(estrada, 0.45)
-	var cam := tabuleiro.camera
+	var esc := tabuleiro.caravana.posicao_escolta()
+	var fora := tabuleiro.posicao_da_peca(i) - tabuleiro.ponto_estrada(i)
+	fora.y = 0.0
+	var ao_longo := tabuleiro.caravana.direcao
+	var lado := fora - ao_longo * fora.dot(ao_longo)
+	lado = lado.normalized() if lado.length() > 0.05 else fora.normalized()
+	# atrás da escolta, pela estrada, um pouco para o lado da toca: os dois ficam de perfil para a câmera
+	_monstro.global_position = esc - ao_longo * (1.5 if tipo == "dragao" else 1.1) + lado * 0.3
+	Efeitos.baforada(tabuleiro, _monstro.global_position, 1.3 if tipo == "dragao" else 1.0)
+	_luz_combate(esc.lerp(_monstro.global_position, 0.5))
 	var para_caravana := tabuleiro.caravana.posicao_escolta() - _monstro.global_position
-	_monstro.espelhar = para_caravana.dot(cam.direita_no_chao()) < 0.0
-	if c.get("id", "") in ["cripta", "harpias", "mimico", "dragao"]:
-		_monstro.parametro("tom", {"cripta": Vector3(0.7, 1.1, 1.1), "harpias": Vector3(1.2, 0.9, 1.3),
-			"mimico": Vector3(1.3, 1.0, 0.6), "dragao": Vector3(1.4, 0.6, 0.4)}[c["id"]])
-	_monstro.scale = Vector3.ONE * (1.5 if c.get("id", "") == "dragao" else 1.0)
-	_monstro.tocar("parado")
+	_monstro.olhar_para(para_caravana, true)
+	_monstro.repouso = "alerta"
+	_monstro.segurar("alerta")
+	tabuleiro.caravana.encarar(_monstro.global_position)
+	# sai da toca como pop-up de livro: sobe do chão e assenta
 	var pos_final := _monstro.position
-	_monstro.position += Vector3(0, -0.5, 0)
-	_monstro.create_tween().tween_property(_monstro, "position", pos_final, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_monstro.position += Vector3(0, -0.6, 0)
+	_monstro.create_tween().tween_property(_monstro, "position", pos_final, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Uma luz fria em cima da briga, para a escolta e o monstro aparecerem na noite.
+var _luz: OmniLight3D
+
+
+func _luz_combate(p: Vector3) -> void:
+	if _luz == null:
+		_luz = OmniLight3D.new()
+		_luz.light_color = Color("#b9d0ff")
+		_luz.omni_range = 3.0
+		_luz.shadow_enabled = false
+		_luz.light_volumetric_fog_energy = 0.25
+		tabuleiro.add_child(_luz)
+	_luz.global_position = p + Vector3(0, 1.4, 0)
+	_luz.light_energy = 0.0
+	_luz.visible = true
+	create_tween().tween_property(_luz, "light_energy", 0.85, 0.4)
 
 
 func _esconder_monstro() -> void:
+	if _luz:
+		var l := _luz
+		create_tween().tween_property(l, "light_energy", 0.0, 0.4).finished.connect(func() -> void: l.visible = false)
+
 	if _monstro:
 		var m := _monstro
 		_monstro = null
-		var t := m.create_tween()
-		t.tween_method(func(v: float) -> void: m.parametro("opacidade", v), 1.0, 0.0, 0.3)
-		t.tween_callback(m.queue_free)
+		var t := m.create_tween().set_parallel()
+		t.tween_property(m, "position", m.position + Vector3(0, -0.7, 0), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		t.tween_property(m, "scale", m.scale * 0.6, 0.3)
+		t.chain().tween_callback(m.queue_free)

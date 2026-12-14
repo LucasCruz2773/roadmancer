@@ -40,6 +40,8 @@ func _ready() -> void:
 	_luz = Kit.luz(self, Vector3(0, 1.2, 0), Color("#ff9a45"), _energia_base, 11.0, true)
 	_luz.omni_attenuation = 0.9
 	_luz.shadow_bias = 0.08
+	_luz.light_volumetric_fog_energy = 3.5
+	add_child(Particulas.fumaca(Vector3(0, 1.1, 0), 16, Color(0.3, 0.31, 0.34), 1.2))
 	_brasas = _criar_brasas()
 	add_child(_brasas)
 	_aplicar_altura()

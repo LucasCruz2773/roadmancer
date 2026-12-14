@@ -102,7 +102,11 @@ func _print(pasta: String, nome: String) -> void:
 
 
 func _capturar(pasta: String) -> void:
-	await _espera(1.2)
+	await _espera(1.6)
+	if Entrada.argumento("--so-um=") != "":
+		await _print(pasta, "vitrine_rapida")
+		get_tree().quit()
+		return
 	for lado in 4:
 		await _print(pasta, "vitrine_p1_lado%d" % lado)
 		tabuleiro.camera.girar(1)

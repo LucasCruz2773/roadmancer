@@ -147,6 +147,55 @@ static func _tocha(pai: Node3D, pos: Vector3, ordem := 3) -> void:
 	Kit.luz(d, Vector3(0, 0.42, 0.04), Color("#ff9a45"), 0.5, 1.4)
 
 
+## Árvore seca e torta (o dark fantasy da Bruma): tronco em três gomos que vão afinando e entortando,
+## galhos abertos com gravetos, raízes saindo do chão. Ângulos escolhidos, não sorteados (`giro` vira a árvore).
+static func arvore_seca(pai: Node3D, pos: Vector3, h := 1.0, giro := 0.0) -> Node3D:
+	var d := Node3D.new()
+	d.name = "ArvoreSeca"
+	d.position = pos
+	d.rotation.y = giro
+	pai.add_child(d)
+	var casca := Kit.mat("casca", Color(0.92, 0.92, 0.98))
+	var gomos := [[0.12, 0.085, 0.5, 0.0, 0.1], [0.085, 0.06, 0.42, 0.22, -0.18], [0.06, 0.035, 0.36, -0.16, 0.26]]
+	var ponta := Vector3.ZERO
+	var base := Basis()
+	for k in gomos.size():
+		var g: Array = gomos[k]
+		base = base * Basis.from_euler(Vector3(g[3], 0.0, g[4]))
+		Kit.cilindro(d, g[0] * h, g[1] * h, g[2] * h, ponta, casca, 5, base.get_euler())
+		ponta += base * Vector3(0, g[2] * h, 0)
+		if k >= 1:
+			for lado in [-1.0, 1.0]:
+				var b := base * Basis.from_euler(Vector3(0.35 * lado, 0.9 * k + (0.6 if lado > 0 else 2.4), 1.0 * lado))
+				var meio := ponta - base * Vector3(0, g[2] * h * 0.3, 0)
+				Kit.cilindro(d, 0.035 * h, 0.012 * h, 0.42 * h, meio, casca, 4, b.get_euler())
+				var fim := meio + b * Vector3(0, 0.42 * h, 0)
+				var b2 := b * Basis.from_euler(Vector3(0.0, 0.0, -0.8 * lado))
+				Kit.cilindro(d, 0.014 * h, 0.006 * h, 0.22 * h, fim, casca, 3, b2.get_euler())
+	for k in 3:
+		var a := k * TAU / 3.0 + 0.4
+		Kit.cone(d, 0.06 * h, 0.22 * h, Vector3(cos(a) * 0.06, 0.0, sin(a) * 0.06) * h, casca, 4,
+			Vector3(sin(a) * 1.25, 0.0, -cos(a) * 1.25))
+	return d
+
+
+## Poste de madeira com a lanterna pendurada, acesa (o âmbar contra o frio).
+static func poste_lanterna(pai: Node3D, pos: Vector3, h := 1.0, energia := 0.9) -> Node3D:
+	var d := Node3D.new()
+	d.name = "PosteLanterna"
+	d.position = pos
+	pai.add_child(d)
+	var madeira := Kit.mat("madeira_escura")
+	Kit.caixa(d, Vector3(0.07, 1.05 * h, 0.07), Vector3.ZERO, madeira)
+	Kit.caixa(d, Vector3(0.36 * h, 0.05, 0.05), Vector3(0.14 * h, 1.0 * h, 0), madeira)
+	Kit.caixa(d, Vector3(0.03, 0.08 * h, 0.03), Vector3(0.28 * h, 0.92 * h, 0), Kit.cor(Color("#1c1a1c")))
+	Kit.caixa(d, Vector3(0.11, 0.13, 0.11) * h, Vector3(0.28 * h, 0.79 * h, 0), Kit.luz_mat(Color("#ffc46b"), 3.2))
+	Kit.cone(d, 0.09 * h, 0.06 * h, Vector3(0.28 * h, 0.92 * h, 0), Kit.cor(Color("#1c1a1c")), 4)
+	var l := Kit.luz(d, Vector3(0.28 * h, 0.82 * h, 0.05), Color("#ffb260"), energia, 2.6 * h)
+	l.light_volumetric_fog_energy = 2.0
+	return d
+
+
 ## Peça genérica para o que ainda não tem diorama: um marco de pedra com a bandeira na cor do tipo.
 static func _marco(r: Node3D, c: Color) -> void:
 	var d := Kit.dobra(r, Vector3(0, 0, -0.1), -1.0, 0)
@@ -287,21 +336,27 @@ static func _pantano(r: Node3D) -> void:
 		_junco(r, p, 2)
 
 
+## Campo de Papoulas (o antigo Girassóis, no tom do dark fantasy): fileiras de flores vermelho-sangue de
+## miolo preto, caules finos e algumas cabeças caídas.
 static func _girassois(r: Node3D) -> void:
-	var caule := Kit.folha("grama_escura", Color.WHITE, 0.02, 0.0)
-	var petala := Kit.cor(Color("#f2c032"))
-	var miolo := Kit.cor(Color("#5a3418"))
+	var caule := Kit.folha("grama_escura", Color(0.8, 0.9, 0.8), 0.02, 0.0)
+	var petala := Kit.cor(Color("#a8241e"))
+	var petala2 := Kit.cor(Color("#7a1a18"))
+	var miolo := Kit.cor(Color("#140f12"))
 	for fila in 3:
 		var d := Kit.dobra(r, Vector3(0, 0, -0.45 + fila * 0.38), -1.0 if fila == 0 else 1.0, fila)
-		for k in 5:
-			var x := -0.72 + k * 0.36 + (0.18 if fila % 2 else 0.0)
+		for k in 6:
+			var x := -0.76 + k * 0.3 + (0.15 if fila % 2 else 0.0)
 			if x > 0.85:
 				continue
-			var h := 0.48 - fila * 0.06
-			Kit.cilindro(d, 0.018, 0.015, h, Vector3(x, 0, 0), caule, 4)
-			var flor := Kit.cilindro(d, 0.1, 0.1, 0.03, Vector3(x, h, 0.02), petala, 8, Vector3(PI * 0.42, 0, 0))
+			var h := 0.34 - fila * 0.04 + (0.05 if k % 3 == 0 else 0.0)
+			var caida := (k + fila) % 4 == 0
+			Kit.cilindro(d, 0.012, 0.01, h, Vector3(x, 0, 0), caule, 4, Vector3(0, 0, 0.25 if caida else 0.0))
+			var topo := Vector3(x - (h * 0.25 if caida else 0.0), h, 0.01)
+			var flor := Kit.esfera(d, 0.07, topo, petala if k % 2 == 0 else petala2, 0.55, 6)
+			flor.rotation.x = 0.5
 			flor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			Kit.cilindro(d, 0.05, 0.05, 0.035, Vector3(x, h + 0.005, 0.035), miolo, 6, Vector3(PI * 0.42, 0, 0))
+			Kit.esfera(d, 0.025, topo + Vector3(0, 0.035, 0.01), miolo, 0.8, 4)
 
 
 static func _lago(r: Node3D) -> void:
@@ -353,7 +408,8 @@ static func _taverna(r: Node3D) -> void:
 
 
 static func _mercado(r: Node3D) -> void:
-	var listras := [Kit.cor(Color("#c8402e")), Kit.cor(Color("#efe4cc"))]
+	# o mesmo pano da barraca do Mercador Errante: vinho e verde-escuro
+	var listras := [Kit.cor(Color("#6a2028")), Kit.cor(Color("#1f4a4e"))]
 	for k in 2:
 		var x := -0.45 + k * 0.9
 		var d := Kit.dobra(r, Vector3(x, 0, -0.12), -1.0, k)
@@ -435,26 +491,30 @@ static func _moinho(r: Node3D) -> void:
 		Kit.esfera(s, 0.08, Vector3(0, 0.07, 0), Kit.mat("lona", Color("#d8c49c")), 0.9, 6)
 
 
+## Torre de Vigia (o antigo Farol): uma torre de pedra velha com a fogueira de sinal acesa no alto, que
+## vira ×2 no fim da volta. Ameias, uma bandeira rasgada e a escada de madeira.
 static func _farol(r: Node3D) -> void:
 	var d := Kit.dobra(r, Vector3(0.05, 0, -0.18), -1.0, 0)
-	Kit.cilindro(d, 0.42, 0.36, 0.14, Vector3.ZERO, Kit.mat("rocha"), 7)
-	var branco := Kit.cor(Color("#ece4d4"))
-	var vermelho := Kit.cor(Color("#b8402e"))
-	for k in 4:
-		Kit.cilindro(d, 0.2 - k * 0.018, 0.2 - (k + 1) * 0.018, 0.25, Vector3(0, 0.14 + k * 0.25, 0),
-			branco if k % 2 == 0 else vermelho, 8)
-	Kit.cilindro(d, 0.15, 0.15, 0.04, Vector3(0, 1.14, 0), Kit.cor(Color("#2b2430")), 8)
-	Kit.cilindro(d, 0.1, 0.1, 0.14, Vector3(0, 1.18, 0), Kit.luz_mat(Color("#fff0b0"), 4.0), 8)
-	Kit.cone(d, 0.14, 0.14, Vector3(0, 1.32, 0), vermelho, 8)
-	var facho := Gira.new()
-	facho.velocidade = 1.4
-	facho.position = Vector3(0, 1.25, 0)
-	d.add_child(facho)
-	var m := Kit.luz_mat(Color(1.0, 0.92, 0.6, 0.35), 1.5)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var raio := Kit.cilindro(facho, 0.02, 0.16, 0.85, Vector3(0.05, 0, 0), m, 5, Vector3(0, 0, -PI * 0.5))
-	raio.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Kit.luz(d, Vector3(0, 1.25, 0), Color("#fff0b0"), 1.2, 3.0)
+	var pedra := Kit.mat("pedra_parede")
+	Kit.cilindro(d, 0.4, 0.34, 0.12, Vector3.ZERO, Kit.mat("rocha"), 7)
+	Kit.cilindro(d, 0.26, 0.22, 0.95, Vector3(0, 0.12, 0), pedra, 6)
+	Kit.cilindro(d, 0.31, 0.31, 0.08, Vector3(0, 1.07, 0), pedra, 6)
+	for k in 6:
+		var a := k * TAU / 6.0
+		Kit.caixa(d, Vector3(0.1, 0.1, 0.08), Vector3(cos(a) * 0.27, 1.15, sin(a) * 0.27), pedra, Vector3(0, -a, 0))
+	# a fogueira de sinal no topo
+	Kit.cilindro(d, 0.14, 0.16, 0.06, Vector3(0, 1.15, 0), Kit.cor(Color("#2b2430")), 6)
+	Kit.chama(d, 0.22, 0.32, Vector3(0, 1.2, 0), 1.2)
+	Kit.luz(d, Vector3(0, 1.4, 0), Color("#ffb260"), 1.4, 3.2)
+	# janelas acesas e a porta
+	var janela := Kit.luz_mat(Color("#ffc46b"), 2.4)
+	Kit.caixa(d, Vector3(0.06, 0.1, 0.02), Vector3(0, 0.55, 0.22), janela)
+	Kit.caixa(d, Vector3(0.06, 0.1, 0.02), Vector3(0, 0.82, 0.2), janela)
+	Kit.caixa(d, Vector3(0.12, 0.2, 0.02), Vector3(0, 0.12, 0.25), Kit.mat("madeira_escura"))
+	# a bandeira rasgada no mastro
+	var mastro := Kit.dobra(r, Vector3(0.3, 0, -0.18), -1.0, 1)
+	Kit.cilindro(mastro, 0.012, 0.012, 0.5, Vector3(0, 1.1, 0), Kit.mat("madeira_escura"), 4)
+	Kit.caixa(mastro, Vector3(0.18, 0.1, 0.01), Vector3(0.1, 1.45, 0), Kit.cor(Color("#6a2028")))
 	_pedra(r, Vector3(-0.6, 0, 0.35), 0.12, 1)
 	_pedra(r, Vector3(0.62, 0, 0.3), 0.1, 1)
 
@@ -624,29 +684,43 @@ static func _estatua(r: Node3D) -> void:
 	Kit.luz(r, Vector3(0, 0.5, 0.4), Color("#ffe1a0"), 0.35, 1.4)
 
 
+## Ponte Espectral (o antigo Arco-Íris): uma ponte de pedra quebrada que se completa com tábuas de luz
+## fantasma (azul-esverdeada) sobre a Bruma, ligando a casa à oposta.
 static func _ponte(r: Node3D) -> void:
-	var cores := [Color("#d8452f"), Color("#f2a93b"), Color("#f2d64a"), Color("#5fb04a"), Color("#3f7fd0"),
-		Color("#9156c7")]
 	var d := Kit.dobra(r, Vector3(0, 0, -0.1), -1.0, 0)
-	for k in cores.size():
-		var raio := 0.78 - k * 0.07
-		var arco := Kit.toro(d, raio - 0.07, raio, Vector3.ZERO, Kit.luz_mat(cores[k], 1.3), Vector3(PI * 0.5, 0, 0))
-		arco.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for x in [-0.82, 0.82]:
-		_pedra(r, Vector3(x, 0, -0.1), 0.12, 1)
-	Kit.luz(r, Vector3(0, 0.5, 0.2), Color("#ffffff"), 0.4, 1.6)
+	var pedra := Kit.mat("pedra_parede")
+	# os pilares e o começo do arco de pedra
+	for x in [-0.7, 0.7]:
+		Kit.caixa(d, Vector3(0.2, 0.42, 0.34), Vector3(x, 0, 0), pedra)
+	Kit.caixa(d, Vector3(0.36, 0.08, 0.34), Vector3(-0.52, 0.42, 0), pedra, Vector3(0, 0, -0.25))
+	# o meio é de luz: tábuas fantasmas e um brilho frio
+	var fantasma := Kit.luz_mat(Color(0.55, 1.0, 0.9, 0.55), 1.8)
+	fantasma.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for k in 6:
+		var x := -0.32 + k * 0.13
+		var y := 0.5 + sin((x + 0.7) / 1.4 * PI) * 0.1
+		var t := Kit.caixa(d, Vector3(0.1, 0.025, 0.32), Vector3(x, y, 0), fantasma)
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Kit.luz(r, Vector3(0.1, 0.6, 0.1), Color("#8ff0d8"), 0.6, 1.8)
 
 
+## Relógio Lunar (o antigo Relógio de Sol): um mostrador de pedra com as fases da lua em prata e um
+## ponteiro de ferro; a lua cheia brilha frio no meio.
 static func _relogio(r: Node3D) -> void:
-	var pedra := Kit.mat("estrada_real")
+	var pedra := Kit.mat("pedra_parede")
 	var d := Kit.dobra(r, Vector3(0, 0, -0.05), -1.0, 0)
 	Kit.cilindro(d, 0.22, 0.26, 0.3, Vector3.ZERO, pedra, 8)
-	Kit.cilindro(d, 0.4, 0.4, 0.05, Vector3(0, 0.3, 0), Kit.cor(Color("#d8c49c")), 12)
-	var marca := Kit.cor(Color("#5a3418"))
-	for k in 12:
-		var a := k * TAU / 12.0
-		Kit.caixa(d, Vector3(0.05, 0.012, 0.015), Vector3(cos(a) * 0.33, 0.35, sin(a) * 0.33), marca, Vector3(0, -a, 0))
-	Kit.caixa(d, Vector3(0.02, 0.18, 0.2), Vector3(0, 0.35, 0), Kit.cor(Color("#e8b84a"), 0.4), Vector3(0.6, 0, 0))
+	Kit.cilindro(d, 0.4, 0.4, 0.05, Vector3(0, 0.3, 0), Kit.cor(Color("#4a5058")), 12)
+	var prata := Kit.luz_mat(Color("#c8d8f0"), 1.2)
+	for k in 8:
+		var a := k * TAU / 8.0
+		var p := Vector3(cos(a) * 0.31, 0.36, sin(a) * 0.31)
+		Kit.esfera(d, 0.035, p, prata, 0.4, 5)
+		if k % 2 == 1:
+			Kit.esfera(d, 0.03, p + Vector3(0.015, 0.01, 0), Kit.cor(Color("#4a5058")), 0.4, 5)
+	Kit.esfera(d, 0.08, Vector3(0, 0.37, 0), Kit.luz_mat(Color("#e0ecff"), 2.2), 0.4, 8)
+	Kit.caixa(d, Vector3(0.02, 0.2, 0.22), Vector3(0, 0.35, 0), Kit.cor(Color("#2b2430"), 0.5), Vector3(0.6, 0, 0))
+	Kit.luz(r, Vector3(0, 0.6, 0.1), Color("#b8d0ff"), 0.5, 1.6)
 	for x in [-0.72, 0.72]:
 		_arbusto(r, Vector3(x, 0, -0.35), 0.13)
 

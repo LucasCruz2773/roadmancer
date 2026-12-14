@@ -1,54 +1,41 @@
 class_name Caravana
 extends Node3D
-## A última caravana (GDD, "Caravana viva"): a carroça é 3D (veículo, como no Last Night Hotel: cenário e
-## objetos em 3D) e leva Lume, a semente de luz, acesa lá dentro; o boi que puxa e a escolta são sprites
-## 2D em pixel art (tools/boi_sprite.lua e tools/escolta_sprite.lua). Eles comemoram Constelações, se
-## assustam com Covis, e a escolta apara os golpes.
+## A última caravana (GDD, "Caravana viva"): a carroça leva Lume, a semente de luz, acesa lá dentro; o
+## cavalo puxa e a escolta vai atrás. Tudo em 3D: a carroça é um veículo e o cavalo e a escolta são
+## `Boneco`s (juntas animadas por poses, com luz em faixas e contorno de pixel). Eles comemoram
+## Constelações, se assustam com Covis, e a escolta encara o monstro e apara os golpes.
 ##
-## A caravana anda pelo caminho da estrada (Tabuleiro.ponto_estrada). Os sprites escolhem o quadro de
-## frente ou de costas e espelham conforme a direção da viagem vista pela câmera que gira.
+## A caravana anda pelo caminho da estrada (Tabuleiro.ponto_estrada). O cavalo e a escolta viram para a
+## direção da viagem; como são modelos 3D, a câmera pode girar à vontade.
 
-const PIXEL := 1.0 / 24.0
+const ESCALA_CARROCA := 1.2
+const FRENTE_CAVALO := 0.95 ## distância do centro da carroça até o cavalo (metros)
+const ATRAS_ESCOLTA := 0.62
 
 var tabuleiro: Tabuleiro
 var carroca: Node3D
-var boi: SpriteMundo
-var escolta: SpriteMundo
+var cavalo: Boneco
+var escolta: Boneco
 var direcao := Vector3.FORWARD
 var _rodas: Array[Node3D] = []
 var _andando := false
 var _ultima_pos := Vector3.ZERO
 var _lume: OmniLight3D
-var _pose_escolta := ""
+var _encarando := false
 
 
 func _ready() -> void:
 	carroca = Node3D.new()
 	carroca.name = "Carroca"
+	carroca.scale = Vector3.ONE * ESCALA_CARROCA
 	add_child(carroca)
 	_montar_carroca()
-	boi = _sprite("boi", Vector2i(32, 24), 22, {
-		"andar_frente": [0, 4, 150], "andar_costas": [1, 4, 150], "parado_frente": [2, 2, 600],
-		"parado_costas": [3, 2, 600]})
-	if boi:
-		boi.position = Vector3(0, 0, 0)
-	escolta = _sprite("escolta", Vector2i(24, 32), 30, {
-		"andar_frente": [0, 4, 140], "andar_costas": [1, 4, 140], "parado_frente": [2, 2, 520],
-		"parado_costas": [3, 2, 520], "aparo": [4, 3, [70, 90, 260]], "ataque": [5, 3, [80, 80, 300]],
-		"comemora": [6, 2, 220], "susto": [7, 2, 160]})
+	cavalo = Boneco.criar("cavalo")
+	add_child(cavalo)
+	escolta = Boneco.criar("escolta")
+	add_child(escolta)
 	_ultima_pos = global_position
 	_orientar(direcao, true)
-
-
-func _sprite(nome: String, quadro: Vector2i, pes: int, anims: Dictionary) -> SpriteMundo:
-	var caminho := "res://assets/sprites/%s_sheet.png" % nome
-	if not ResourceLoader.exists(caminho):
-		return null
-	var s := SpriteMundo.new()
-	s.name = nome.capitalize()
-	add_child(s)
-	s.configurar(load(caminho), quadro, pes, anims, 0.45)
-	return s
 
 
 func _montar_carroca() -> void:
@@ -98,7 +85,8 @@ func estacionar() -> void:
 	_parar()
 
 
-## Anda até `ponto` em `duracao` segundos (await). A carroça vira na curva.
+## Anda até `ponto` em `duracao` segundos (await). A carroça vira na curva; o passo do cavalo e da escolta
+## acompanha a velocidade.
 func viajar(ponto: Vector3, duracao: float) -> void:
 	var d := ponto - global_position
 	d.y = 0.0
@@ -106,7 +94,10 @@ func viajar(ponto: Vector3, duracao: float) -> void:
 		return
 	_orientar(d.normalized(), duracao < 0.12)
 	_andando = true
-	_animar_andar()
+	var ritmo := clampf(d.length() / maxf(duracao, 0.01) / 1.6, 0.7, 2.4)
+	for b: Boneco in [cavalo, escolta]:
+		b.ritmo = ritmo
+		b.andar(true)
 	var t := create_tween()
 	t.tween_property(self, "global_position", ponto, duracao)
 	await t.finished
@@ -118,57 +109,29 @@ func parar() -> void:
 
 func _parar() -> void:
 	_andando = false
-	var costas := _de_costas()
-	if boi:
-		boi.tocar("parado_costas" if costas else "parado_frente")
-	if escolta and _pose_escolta == "":
-		escolta.tocar("parado_costas" if costas else "parado_frente")
-
-
-func _animar_andar() -> void:
-	var costas := _de_costas()
-	if boi:
-		boi.tocar("andar_costas" if costas else "andar_frente")
-	if escolta and _pose_escolta == "":
-		escolta.tocar("andar_costas" if costas else "andar_frente")
+	cavalo.andar(false)
+	escolta.andar(false)
 
 
 func _orientar(d: Vector3, imediato: bool) -> void:
 	direcao = d
 	var alvo := atan2(-d.z, d.x)
+	var pos_cavalo := d * FRENTE_CAVALO
+	var pos_escolta := -d * ATRAS_ESCOLTA
 	if imediato:
 		carroca.rotation.y = alvo
+		cavalo.position = pos_cavalo
+		escolta.position = pos_escolta
 	else:
 		var atual := carroca.rotation.y
 		var diff := wrapf(alvo - atual, -PI, PI)
-		create_tween().tween_property(carroca, "rotation:y", atual + diff, 0.12)
-	if boi:
-		boi.position = d * 0.62
-	if escolta:
-		escolta.position = -d * 0.56
-	_atualizar_lados()
-
-
-func _de_costas() -> bool:
-	if tabuleiro == null or tabuleiro.camera == null:
-		return false
-	return direcao.dot(tabuleiro.camera.frente_no_chao()) > 0.05
-
-
-func _atualizar_lados() -> void:
-	if tabuleiro == null or tabuleiro.camera == null:
-		return
-	var esquerda := direcao.dot(tabuleiro.camera.direita_no_chao()) < 0.0
-	var costas := _de_costas()
-	# o quadro de frente olha para a direita-baixo; o de costas, para a direita-cima
-	if boi:
-		boi.espelhar = esquerda
-	if escolta:
-		escolta.espelhar = esquerda
-	if _andando:
-		_animar_andar()
-	elif boi and boi.anim.begins_with("parado"):
-		boi.tocar("parado_costas" if costas else "parado_frente")
+		var t := create_tween().set_parallel()
+		t.tween_property(carroca, "rotation:y", atual + diff, 0.14)
+		t.tween_property(cavalo, "position", pos_cavalo, 0.14)
+		t.tween_property(escolta, "position", pos_escolta, 0.14)
+	cavalo.olhar_para(d, imediato)
+	if not _encarando:
+		escolta.olhar_para(d, imediato)
 
 
 func _process(_delta: float) -> void:
@@ -177,59 +140,75 @@ func _process(_delta: float) -> void:
 	_ultima_pos = p
 	if andou > 0.0001:
 		for r in _rodas:
-			r.rotate_object_local(Vector3.BACK, -andou / 0.13)
-	if tabuleiro and tabuleiro.camera and tabuleiro.camera.girando():
-		_atualizar_lados()
+			r.rotate_object_local(Vector3.BACK, -andou / (0.13 * ESCALA_CARROCA))
 	if _lume:
 		_lume.light_energy = 0.55 + 0.1 * sin(Time.get_ticks_msec() * 0.004)
 
 
 # ======================================================================
-# reações (GDD: comemoram Constelações, se assustam com Covis)
+# reações (GDD: comemoram Constelações, se assustam com Covis; a escolta apara)
 # ======================================================================
 
 func comemorar() -> void:
-	if escolta:
-		_pose_escolta = "comemora"
-		escolta.tocar("comemora")
-		await get_tree().create_timer(0.9).timeout
-		_pose_escolta = ""
-		_retomar()
+	escolta.acao("comemora")
+	cavalo.acao("comemora")
 
 
 func assustar() -> void:
-	if escolta:
-		_pose_escolta = "susto"
-		escolta.tocar("susto")
+	escolta.acao("susto")
+	cavalo.acao("susto")
 
 
+## A escolta vira para o monstro e fica em guarda baixa até o combate acabar.
+func encarar(ponto: Vector3) -> void:
+	_encarando = true
+	escolta.repouso = "alerta"
+	escolta.olhar_para(ponto - escolta.global_position)
+	if not escolta.em_acao():
+		escolta.segurar("alerta")
+
+
+## O jogador apertou: o escudo sobe (o resultado vem depois, em aparou/esquivou/ferida).
 func guarda_alta() -> void:
-	if escolta:
-		_pose_escolta = "aparo"
-		escolta.espelhar = false
-		escolta.tocar("aparo", false)
+	escolta.segurar("guarda")
+
+
+func aparou() -> void:
+	escolta.acao("aparo")
+
+
+func esquivou() -> void:
+	escolta.acao("esquiva")
+
+
+func ferida() -> void:
+	escolta.acao("ferido")
+	cavalo.acao("susto")
 
 
 func golpear() -> void:
-	if escolta:
-		_pose_escolta = "ataque"
-		escolta.tocar("ataque", false)
-		escolta.clarao(0.12)
+	escolta.acao("golpe")
 
 
+## Volta à guarda baixa entre um golpe e outro (se ainda está encarando) ou ao normal.
 func soltar_pose() -> void:
-	_pose_escolta = ""
-	_atualizar_lados()
-	_retomar()
-
-
-func _retomar() -> void:
-	if _andando:
-		_animar_andar()
+	if escolta.em_acao():
+		return
+	if _encarando:
+		escolta.segurar("alerta")
 	else:
-		_parar()
+		escolta.soltar()
+
+
+## Fim do combate: a escolta volta a olhar para a estrada.
+func fim_do_combate() -> void:
+	_encarando = false
+	escolta.repouso = ""
+	if not escolta.em_acao():
+		escolta.soltar()
+	escolta.olhar_para(direcao)
 
 
 ## Onde a escolta está (para o monstro mirar e o anel de aviso).
 func posicao_escolta() -> Vector3:
-	return escolta.global_position if escolta else global_position
+	return escolta.global_position

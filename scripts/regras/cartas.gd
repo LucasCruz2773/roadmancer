@@ -48,7 +48,7 @@ const CARTAS := {
 		"regra": "Esporos: +1 Fervor permanente a cada volta, até +10."},
 	"pantano": {"nome": "Pântano", "tipo": Tipo.TERRENO, "rar": Raridade.INCOMUM, "fervor": 1,
 		"texto": "Amaldiçoadas vizinhas disparam 2 vezes", "regra": "Cartas Amaldiçoadas vizinhas disparam 2 vezes."},
-	"girassois": {"nome": "Campo de Girassóis", "tipo": Tipo.TERRENO, "rar": Raridade.INCOMUM, "brilho": 5,
+	"girassois": {"nome": "Campo de Papoulas", "tipo": Tipo.TERRENO, "rar": Raridade.INCOMUM, "brilho": 5,
 		"texto": "+8 Brilho por Campo de Trigo vizinho", "regra": "+8 Brilho por Campo de Trigo vizinho."},
 	"lago": {"nome": "Lago Espelhado", "tipo": Tipo.TERRENO, "rar": Raridade.RARA,
 		"texto": "Copia o efeito da casa anterior", "regra": "Copia o efeito da casa anterior."},
@@ -68,7 +68,7 @@ const CARTAS := {
 	"moinho": {"nome": "Moinho", "tipo": Tipo.POVOADO, "rar": Raridade.INCOMUM, "brilho": 5,
 		"texto": "Trigos vizinhos: +2 Brilho fixo por volta",
 		"regra": "Campos de Trigo vizinhos ganham +2 Brilho permanente por volta."},
-	"farol": {"nome": "Farol", "tipo": Tipo.POVOADO, "rar": Raridade.RARA, "mult": 1.25,
+	"farol": {"nome": "Torre de Vigia", "tipo": Tipo.POVOADO, "rar": Raridade.RARA, "mult": 1.25,
 		"texto": "Vira ×2 Fervor se for a última casa da volta",
 		"regra": "Vira ×2 Fervor se for a última casa antes da Fogueira."},
 	"guilda": {"nome": "Guilda dos Cartógrafos", "tipo": Tipo.POVOADO, "rar": Raridade.RARA,
@@ -83,19 +83,19 @@ const CARTAS := {
 		"monstro": "lobo"},
 	"cripta": {"nome": "Cripta Esquecida", "tipo": Tipo.COVIL, "rar": Raridade.INCOMUM, "forca": 3, "golpes": 2,
 		"texto": "Vence: a anterior dispara de novo. Perde: −10 Brilho",
-		"regra": "Vitória: a casa anterior dispara de novo. Derrota: −10 Brilho.", "monstro": "lobo"},
+		"regra": "Vitória: a casa anterior dispara de novo. Derrota: −10 Brilho.", "monstro": "esqueleto"},
 	"harpias": {"nome": "Ninho de Harpias", "tipo": Tipo.COVIL, "rar": Raridade.INCOMUM, "forca": 4, "golpes": 3,
 		"fintas": true, "texto": "Vence: ×2 Fervor. Perde: vizinhas param 1 volta",
 		"regra": "3 golpes, com fintas. Vitória: ×2 Fervor. Derrota: as 2 casas vizinhas não disparam na próxima volta.",
-		"monstro": "goblin"},
+		"monstro": "harpia"},
 	"mimico": {"nome": "Toca do Mímico", "tipo": Tipo.COVIL, "rar": Raridade.RARA, "forca": 5, "golpes": 3,
 		"texto": "Vence: copia a melhor carta. Perde: rouba 1 carta",
 		"regra": "Vitória: vira cópia da carta mais forte da estrada até o fim da Etapa. Derrota: rouba 1 carta da mão.",
-		"monstro": "goblin"},
+		"monstro": "mimico"},
 	"dragao": {"nome": "Caverna do Dragão", "tipo": Tipo.COVIL, "rar": Raridade.LENDARIA, "forca": 8, "golpes": 4,
 		"dourado": 3, "texto": "Vence: ×4 Fervor, +10 Ouro. Perde: queima vizinhas",
 		"regra": "4 golpes, o último é Golpe Dourado. Vitória: ×4 Fervor e +10 Ouro. Derrota: queima as 2 casas vizinhas, que viram Cinzas.",
-		"monstro": "lobo"},
+		"monstro": "dragao"},
 	# ---------------------------------------------------------------- Maravilhas (borda violeta; uma de cada na estrada)
 	"fonte": {"nome": "Fonte da Fortuna", "tipo": Tipo.MARAVILHA, "rar": Raridade.INCOMUM,
 		"texto": "Gira: 50% +5 Ouro, 35% ×2 Fervor, 15% ×5",
@@ -106,10 +106,10 @@ const CARTAS := {
 	"estatua": {"nome": "Estátua do Viajante", "tipo": Tipo.MARAVILHA, "rar": Raridade.INCOMUM,
 		"texto": "+1 Fervor fixo por Etapa com Excedente > 50%",
 		"regra": "+1 Fervor permanente a cada Etapa vencida com Excedente acima de 50%."},
-	"ponte": {"nome": "Ponte Arco-Íris", "tipo": Tipo.MARAVILHA, "rar": Raridade.RARA,
+	"ponte": {"nome": "Ponte Espectral", "tipo": Tipo.MARAVILHA, "rar": Raridade.RARA,
 		"texto": "Liga à casa oposta do laço: ela dispara junto",
 		"regra": "Liga esta casa à casa oposta do laço: quando uma dispara, a outra dispara junto."},
-	"relogio": {"nome": "Relógio de Sol", "tipo": Tipo.MARAVILHA, "rar": Raridade.RARA,
+	"relogio": {"nome": "Relógio Lunar", "tipo": Tipo.MARAVILHA, "rar": Raridade.RARA,
 		"texto": "A primeira casa da volta dispara de novo no fim",
 		"regra": "A primeira casa da volta dispara de novo no fim, antes da Fogueira."},
 	"obelisco": {"nome": "Obelisco Estelar", "tipo": Tipo.MARAVILHA, "rar": Raridade.RARA,
@@ -175,6 +175,55 @@ const AMULETOS := {
 		"texto": "Uma vez por volta, a casa com mais Brilho dispara 3 vezes"},
 }
 
+## Marcadores de cada carta: o que ela faz em ícones, para ler num relance (a regra inteira aparece ao
+## passar o mouse). Cada pedaço é "i:<ícone>" (assets/ui/icones), um número ("+3", "×2"), uma palavra
+## curta ou "|" (quebra de linha). Número antes de um ícone pega a cor dele (Brilho âmbar, Fervor vermelho).
+const MARCAS := {
+	"floresta": ["+3", "i:brilho", "por", "i:t_floresta", "i:vizinho"],
+	"trigo": ["i:cresce", "+1", "i:brilho", "por passagem"],
+	"rio": ["i:proxima", "+4", "i:brilho"],
+	"montanha": ["i:sem_bruma"],
+	"colina": ["i:proxima", "i:t_povoado", "i:repete", "×2"],
+	"cogumelos": ["i:cresce", "+1", "i:chama", "por volta"],
+	"pantano": ["i:vizinho", "i:t_maldita", "i:repete", "×2"],
+	"girassois": ["+8", "i:brilho", "por", "i:t_trigo", "i:vizinho"],
+	"lago": ["i:copia", "i:anterior"],
+	"vila": ["+1", "i:chama", "por", "i:t_trigo", "|", "na estrada (até 5)"],
+	"taverna": ["+1", "i:escudo"],
+	"mercado": ["+2", "i:moeda"],
+	"arena": ["i:vizinho", "i:t_covil", "+1", "i:golpe", "|", "i:vence", "i:repete", "×2"],
+	"templo": ["i:proxima", "i:repete", "×2"],
+	"moinho": ["i:vizinho", "i:t_trigo", "i:cresce", "+2", "i:brilho"],
+	"farol": ["última casa:", "×2", "i:chama"],
+	"guilda": ["+1", "i:baralho", "na mão"],
+	"goblins": ["i:vence", "+3", "i:moeda", "|", "i:perde", "−3", "i:moeda"],
+	"lobos": ["i:vence", "×1,5", "i:chama", "|", "i:cresce", "+1", "i:forca", "+×0,25"],
+	"cripta": ["i:vence", "i:anterior", "i:repete", "|", "i:perde", "−10", "i:brilho"],
+	"harpias": ["i:vence", "×2", "i:chama", "|", "i:perde", "i:vizinho", "i:pausa"],
+	"mimico": ["i:vence", "i:copia", "a melhor", "|", "i:perde", "−1", "i:baralho"],
+	"dragao": ["i:vence", "×4", "i:chama", "+10", "i:moeda", "|", "i:perde", "i:vizinho", "viram cinza"],
+	"fonte": ["i:dado", "+5", "i:moeda", "|", "×2", "i:chama", "ou", "×5", "i:chama"],
+	"fadas": ["i:vizinho", "=", "i:t_terreno", "qualquer"],
+	"estatua": ["i:cresce", "+1", "i:chama", "|", "se", "i:luz", "passar 50%"],
+	"ponte": ["i:oposta", "i:repete", "junto"],
+	"relogio": ["1ª casa", "i:repete", "no fim"],
+	"obelisco": ["i:chama", "×(1 +", "i:constelacao", ")"],
+	"arvore": ["i:t_floresta", "×1,1", "i:chama"],
+	"atalho": ["i:troca", "2 casas"],
+	"chuva": ["i:t_trigo", "i:cresce", "+3", "i:brilho"],
+	"desbravar": ["i:alvo", "limpa", "i:bruma"],
+	"recrutamento": ["+2", "i:escudo", "na Etapa"],
+	"queimada": ["i:alvo", "i:perde", "+4", "i:moeda"],
+	"eco": ["i:alvo", "i:repete", "×2", "|", "por 2 voltas"],
+	"douracao": ["i:alvo", "Dourada:", "+3", "i:moeda"],
+	"encanto": ["i:alvo", "Encantada:", "+4", "i:chama"],
+	"po_estrela": ["i:alvo", "Estelar:", "×1,5", "i:chama"],
+	"pacto": ["×3", "i:luz", "|", "falhou:", "−2", "i:lanterna"],
+}
+
+## Emblema de cada tipo (o medalhão no alto da carta).
+const EMBLEMA_TIPO := ["t_terreno", "t_povoado", "t_covil", "t_maravilha", "t_feitico"]
+
 ## Constelações da demo (GDD, "Constelações da demo"). Cada uma dispara uma vez por volta.
 const CONSTELACOES := {
 	"triade": {"nome": "Tríade", "grito": "TRÍADE!", "padrao": "3 cartas iguais seguidas", "bonus": "×2 Fervor"},
@@ -182,7 +231,7 @@ const CONSTELACOES := {
 		"bonus": "Cada Floresta do padrão dispara 2 vezes"},
 	"rota": {"nome": "Rota Comercial", "grito": "ROTA COMERCIAL!", "padrao": "Vila, Mercado e Vila em sequência",
 		"bonus": "+10 Ouro e +5 Fervor"},
-	"arco": {"nome": "Arco-Íris", "grito": "ARCO-ÍRIS!", "padrao": "5 Terrenos diferentes seguidos", "bonus": "×3 Fervor"},
+	"arco": {"nome": "Aurora", "grito": "AURORA!", "padrao": "5 Terrenos diferentes seguidos", "bonus": "×3 Fervor"},
 	"cacada": {"nome": "Caçada", "grito": "CAÇADA!", "padrao": "3 Covis vencidos na mesma volta",
 		"bonus": "×2 Fervor e +1 Escolta permanente"},
 	"completa": {"nome": "Estrada Completa", "grito": "ESTRADA COMPLETA!", "padrao": "Nenhuma casa vazia ou devorada",
@@ -265,6 +314,10 @@ static func ids_do_tipo(t: int) -> Array[String]:
 
 
 ## Número para mostrar: 1,5 em vez de 1.5; inteiros sem casa decimal; grandes encurtados ("1,2 mi").
+static func marcas(id: String) -> Array:
+	return MARCAS.get(id, [])
+
+
 static func numero(v: float) -> String:
 	var a := absf(v)
 	if a >= 1e15:

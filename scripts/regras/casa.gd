@@ -90,6 +90,24 @@ func clonar() -> Casa:
 	return c
 
 
+func para_dict() -> Dictionary:
+	var d := {"carta": carta.para_dict() if carta else null}
+	for campo in ["devorada", "cinzas", "colheitas", "esporos", "bonus_brilho", "voltas", "eco", "silenciada",
+			"silenciar_proxima", "copia", "passagens"]:
+		d[campo] = get(campo)
+	return d
+
+
+static func de_dict(d: Dictionary) -> Casa:
+	var c := Casa.new()
+	for campo in d:
+		if campo == "carta":
+			c.carta = CartaMao.de_dict(d["carta"]) if d["carta"] != null else null
+		else:
+			c.set(campo, d[campo])
+	return c
+
+
 ## Troca o conteúdo com outra casa (feitiço Atalho): a carta e o que ela acumulou mudam de lugar;
 ## o nível da estrada fica onde está.
 func trocar_com(outra: Casa) -> void:

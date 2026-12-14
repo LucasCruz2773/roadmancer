@@ -1,12 +1,15 @@
 extends Node
-## Estado que atravessa as cenas: a run em andamento e o progresso salvo (desbloqueios da demo,
-## recordes). O progresso fica em user://progresso.cfg.
+## Estado que atravessa as cenas: a run em andamento, o progresso salvo (desbloqueios da demo, recordes), as
+## opções de quem joga (tela cheia, volume, prévia da Luz, tutorial) e a jornada salva (o Continuar do
+## menu: a run é guardada no começo de cada Etapa e apagada quando a jornada acaba).
+## O progresso e as opções ficam em user://progresso.cfg; a jornada, em user://jornada.sav.
 ##
 ## Desbloqueios da demo (docs/GDD.md, "Desbloqueios da demo"): o que a Feira pode oferecer e o Bento.
 
 const CENA_MENU := "res://scenes/menu_principal.tscn"
 const CENA_PARTIDA := "res://scenes/partida.tscn"
 const ARQUIVO := "user://progresso.cfg"
+const ARQUIVO_JORNADA := "user://jornada.sav"
 
 var run: Run
 var progresso := {
@@ -24,8 +27,70 @@ var progresso := {
 }
 
 
+var preferencias := {
+	"tela_cheia": true,
+	"volume": 0.8,
+	"previa": true, ## a barra do Limiar mostra a Luz prevista
+	"tutorial": true, ## a Mira ensina na primeira jornada
+	"tutorial_visto": false,
+}
+
+
 func _ready() -> void:
 	carregar()
+	_aplicar_preferencias()
+
+
+func preferencia(nome: String, valor: Variant) -> void:
+	preferencias[nome] = valor
+	_aplicar_preferencias()
+	salvar()
+
+
+func pref(nome: String) -> Variant:
+	return preferencias.get(nome)
+
+
+func _aplicar_preferencias() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, float(preferencias["volume"]))))
+	if Entrada.em_teste_automatico():
+		return
+	var w := get_window()
+	var cheia := w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+	if bool(preferencias["tela_cheia"]) != cheia:
+		w.mode = Window.MODE_FULLSCREEN if preferencias["tela_cheia"] else Window.MODE_WINDOWED
+
+
+# ======================================================================
+# a jornada salva (Continuar)
+# ======================================================================
+
+func tem_jornada() -> bool:
+	return FileAccess.file_exists(ARQUIVO_JORNADA)
+
+
+func salvar_jornada() -> void:
+	if run == null or Entrada.em_teste_automatico():
+		return
+	var f := FileAccess.open(ARQUIVO_JORNADA, FileAccess.WRITE)
+	if f:
+		f.store_var(run.para_dict())
+
+
+func continuar_jornada() -> Run:
+	var f := FileAccess.open(ARQUIVO_JORNADA, FileAccess.READ)
+	if f == null:
+		return null
+	var d: Variant = f.get_var()
+	if not d is Dictionary:
+		return null
+	run = Run.de_dict(d, desbloqueios())
+	return run
+
+
+func apagar_jornada() -> void:
+	if FileAccess.file_exists(ARQUIVO_JORNADA):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQUIVO_JORNADA))
 
 
 func nova_run(guia: String, semente := 0) -> Run:
@@ -91,6 +156,8 @@ func salvar() -> void:
 	var cfg := ConfigFile.new()
 	for k in progresso:
 		cfg.set_value("progresso", k, progresso[k])
+	for k in preferencias:
+		cfg.set_value("preferencias", k, preferencias[k])
 	cfg.save(ARQUIVO)
 
 
@@ -102,3 +169,5 @@ func carregar() -> void:
 		return
 	for k in progresso:
 		progresso[k] = cfg.get_value("progresso", k, progresso[k])
+	for k in preferencias:
+		preferencias[k] = cfg.get_value("preferencias", k, preferencias[k])
