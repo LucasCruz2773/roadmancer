@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_animar_olhos()
 	if _mat_valida:
-		var a := 0.22 + 0.12 * sin(_t * 5.0)
+		var a := 0.1 + 0.07 * sin(_t * 5.0) # as casas que servem respiram de leve (sem virar um tabuleiro amarelo)
 		_mat_valida.albedo_color.a = a
 
 

@@ -89,7 +89,10 @@ func _ready() -> void:
 	hud.modo_tracar(false)
 	await arte.preparar(Cartas.CARTAS.keys())
 	if _pasta != "":
-		_teste_automatico()
+		if Entrada.argumento("--teste-mouse") != "" or "--teste-mouse" in OS.get_cmdline_user_args():
+			_teste_mouse()
+		else:
+			_teste_automatico()
 	_jornada()
 
 
@@ -1160,6 +1163,64 @@ func _ate(estado: String, limite := 30.0) -> void:
 
 
 ## Joga a Etapa 1 (três Florestas: Tríade) e a Etapa 2 (com um Covil de Lobos e o aparo), tirando prints.
+## Teste do mouse de verdade (o bug da rodada 1: a carta não ia para o mapa): manda eventos de mouse para a
+## tela como se alguém arrastasse a primeira carta até a casa 2 e depois clicasse na carta e na casa 3.
+##   Godot --path . --audio-driver Dummy res://scenes/partida.tscn -- --captura=<pasta> --teste-mouse
+func _teste_mouse() -> void:
+	await _ate("tracar", 30.0)
+	await get_tree().create_timer(1.0).timeout
+	var vp := get_viewport()
+	var mover := func(de: Vector2, ate: Vector2, apertado: bool) -> void:
+		for k in 12:
+			var ev := InputEventMouseMotion.new()
+			ev.position = de.lerp(ate, (k + 1) / 12.0)
+			ev.global_position = ev.position
+			ev.button_mask = MOUSE_BUTTON_MASK_LEFT if apertado else 0
+			vp.push_input(ev, true)
+			await get_tree().process_frame
+	var botao := func(pos: Vector2, apertado: bool) -> void:
+		var ev := InputEventMouseButton.new()
+		ev.position = pos
+		ev.global_position = pos
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = apertado
+		vp.push_input(ev, true)
+		await get_tree().process_frame
+	# 1) arrastar a primeira carta até a casa 2
+	var cv: CartaVisual = mao.cartas[0]
+	var de := mao.centro_da_carta(cv)
+	var alvo := _tela_da_casa(1)
+	await mover.call(Vector2(960, 300), de, false)
+	await botao.call(de, true)
+	await mover.call(de, alvo, true)
+	await _print("t01_arrastando")
+	await botao.call(alvo, false)
+	await get_tree().create_timer(1.4).timeout
+	var ok1 := not run.estrada[1].vazia()
+	print("teste mouse: arrastar até a casa 2 -> ", "ok" if ok1 else "FALHOU")
+	# 2) clicar numa carta e depois na casa 3
+	cv = mao.cartas[0]
+	de = mao.centro_da_carta(cv)
+	await mover.call(alvo, de, false)
+	await botao.call(de, true)
+	await botao.call(de, false)
+	var casa := _tela_da_casa(2)
+	await mover.call(de, casa, false)
+	await botao.call(casa, true)
+	await botao.call(casa, false)
+	await get_tree().create_timer(1.4).timeout
+	var ok2 := not run.estrada[2].vazia()
+	print("teste mouse: clique na carta e na casa 3 -> ", "ok" if ok2 else "FALHOU")
+	# 3) desfazer devolve a carta
+	_desfazer()
+	await get_tree().create_timer(0.3).timeout
+	var ok3 := run.estrada[2].vazia() and run.jogadas == Run.JOGADAS - 1
+	print("teste mouse: desfazer -> ", "ok" if ok3 else "FALHOU")
+	await _print("t02_depois")
+	print("teste mouse: ", "TUDO OK" if ok1 and ok2 and ok3 else "COM FALHAS")
+	get_tree().quit()
+
+
 func _teste_automatico() -> void:
 	await _ate("tracar")
 	await get_tree().create_timer(1.6).timeout
