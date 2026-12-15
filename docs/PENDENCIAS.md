@@ -26,9 +26,14 @@ O que a equipe pediu e ainda não foi feito. Quem pegar um item, risca aqui e an
 ## Rodada 3 (pedidos de 14 e 15/dez)
 - [x] Personagens e monstros em pixel art detalhada no tom dark fantasy, animados (Escolta e cavalo preto).
 - [x] Nomes dos guias que não sejam brasileiros (Corvin, Morwen) e retratos novos.
-- [x] Comitiva que acompanha a caravana (Taverna, Recrutamento, Caçada).
+- [x] ~~Comitiva que acompanha a caravana~~: tirada a pedido (saía do mapa). Fica só a Escolta.
 - [ ] Combos de terreno que somem unidades à caravana (avaliar balanceamento antes).
 - [x] Menus em estilo livro, escolha do guia rica, Grimório, dicas do mouse no estilo do jogo.
 - [x] Tela de carregamento sem estrada moderna nem cartas soltas; verso das cartas com a identidade nova.
 - [x] Amuletos e feitiços com mais detalhe. Os marcadores pequenos das cartas continuam em 16x16.
 - [ ] O guia sentado na boleia da carroça (sprite pequeno de cada guia).
+- [x] Tela de início com arte que lembra o jogo (não um print), menu centralizado, sem o subtítulo.
+- [x] Só o Grimório como livro (escuro); Diário da Jornada com recordes e desbloqueios.
+- [x] A Bruma avançando e destruindo o terreno.
+- [ ] Mais efeitos e refinamentos (pedido para quando tiver uso): a Bruma recuando também mais dramática,
+  criaturas passando na névoa, mais vida no tabuleiro.

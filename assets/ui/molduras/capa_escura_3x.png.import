@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c82fd3x1xu7te"
-path="res://.godot/imported/cao_sheet.png-78f95b3d6ef4207b1e1779f7542e574b.ctex"
+uid="uid://bnbcfp2aekhyq"
+path="res://.godot/imported/capa_escura_3x.png-ff2b43b28b69d8e33ef705a0347a6f57.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cao_sheet.png"
-dest_files=["res://.godot/imported/cao_sheet.png-78f95b3d6ef4207b1e1779f7542e574b.ctex"]
+source_file="res://assets/ui/molduras/capa_escura_3x.png"
+dest_files=["res://.godot/imported/capa_escura_3x.png-ff2b43b28b69d8e33ef705a0347a6f57.ctex"]
 
 [params]
 

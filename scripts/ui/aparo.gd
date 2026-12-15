@@ -286,7 +286,13 @@ func _mostrar_monstro(c: Dictionary) -> void:
 	var sinal := 1.0 if (tabuleiro.posicao_da_peca(i) - esc).dot(direita) >= 0.0 else -1.0
 	var longe: float = DISTANCIA_DUELO.get(tipo, 1.8)
 	var voa := tipo in ["harpia", "corvo"]
-	_monstro.global_position = esc + direita * sinal * longe + Vector3(0, 0.7 if voa else 0.0, 0)
+	# o monstro também fica em cima da ilha: se o lado do Covil cai no vazio, ele vem pelo outro lado
+	var pos := esc + direita * sinal * longe
+	if absf(pos.x) > Caravana.LIMITE_ILHA or absf(pos.z) > Caravana.LIMITE_ILHA:
+		pos = esc - direita * sinal * longe
+	pos.x = clampf(pos.x, -Caravana.LIMITE_ILHA, Caravana.LIMITE_ILHA)
+	pos.z = clampf(pos.z, -Caravana.LIMITE_ILHA, Caravana.LIMITE_ILHA)
+	_monstro.global_position = pos + Vector3(0, 0.7 if voa else 0.0, 0)
 	_monstro.virar_para(esc - _monstro.global_position)
 	if tipo == "corvo":
 		# a revoada: mais dois corvos rodeando, em lugares marcados

@@ -487,6 +487,33 @@ def f_recrutamento():
     return a
 
 
+# ======================================================================
+# a interface
+# ======================================================================
+
+def ouro_bolsa():
+    a = Arte()
+    # a bolsa de couro amarrada, cheia, com moedas de ouro aparecendo na boca e uma na frente
+    a.disco(12, 15, 8.2, COURO)
+    a.poligono([(7, 9), (17, 9), (15, 5), (9, 5)], COURO)
+    a.caixa(8, 8, 16, 9, "lLLmm")                # a dobra da boca
+    for x in range(8, 17):
+        a.put(x, 10, "3" if x % 2 else "2")        # o cordão de ouro
+    a.put(17, 11, "3"); a.put(18, 12, "4"); a.put(18, 13, "2")
+    a.disco(10, 5, 2.4, OURO)                    # moedas na boca
+    a.disco(14, 4.5, 2.4, OURO)
+    a.put(9, 4, "5"); a.put(13, 3, "5")
+    a.disco(17.5, 18.5, 3.6, OURO)               # a moeda da frente
+    a.anel(17.5, 18.5, 3.6, 2.6, "11223")
+    a.put(16, 17, "5"); a.put(17, 18, "4")
+    a.put(8, 13, "n"); a.put(7, 14, "n"); a.put(8, 15, "M")   # o brilho do couro
+    a.contornar()
+    return a
+
+
+INTERFACE = {"ouro_bolsa": ouro_bolsa}
+
+
 FEITICOS = {
     "f_atalho": f_atalho, "f_chuva": f_chuva, "f_desbravar": f_desbravar, "f_douracao": f_douracao, "f_eco": f_eco,
     "f_encanto": f_encanto, "f_pacto": f_pacto, "f_po_estrela": f_po_estrela, "f_queimada": f_queimada,
@@ -516,14 +543,14 @@ def salvar(nome, linhas):
     def ck(t, d):
         return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
 
-    arquivo = nome if nome.startswith("f_") else "amuleto_" + nome
+    arquivo = nome if (nome.startswith("f_") or nome in INTERFACE) else "amuleto_" + nome
     with open(os.path.join(SAIDA, arquivo + ".png"), "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n" + ck(b"IHDR", struct.pack(">IIBBBBB", N, N, 8, 6, 0, 0, 0))
                 + ck(b"IDAT", zlib.compress(raw, 9)) + ck(b"IEND", b""))
 
 
 if __name__ == "__main__":
-    todos = {**AMULETOS, **FEITICOS}
+    todos = {**AMULETOS, **FEITICOS, **INTERFACE}
     nomes = sys.argv[1:] or list(todos)
     for n in nomes:
         salvar(n, todos[n]().linhas())

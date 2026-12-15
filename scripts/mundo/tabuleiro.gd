@@ -493,6 +493,22 @@ func _mostrar_devorada(i: int, devorada: bool) -> void:
 		v.material = m
 		_casas[i].add_child(v)
 		_domos[i] = v
+		# o chão morto (cinza escura rachada, tocos) embaixo do domo: o terreno que a Bruma destruiu
+		var base := _base_lote(i)
+		var morto := Node3D.new()
+		morto.name = "ChaoMorto"
+		morto.transform = Transform3D(base.basis, base.origin - v.position)
+		v.add_child(morto)
+		var cinza := Kit.mat("cinzas", Color(0.42, 0.4, 0.48))
+		Kit.caixa(morto, Vector3(1.8, 0.03, 1.2), Vector3(0, 0.005, 0), cinza)
+		var racha := Kit.mat("rocha", Color(0.16, 0.15, 0.2))
+		for r in [[Vector3(-0.4, 0.02, -0.1), 0.5], [Vector3(0.3, 0.02, 0.2), -0.7], [Vector3(0.05, 0.02, -0.35), 1.2]]:
+			Kit.caixa(morto, Vector3(0.55, 0.012, 0.04), r[0], racha, Vector3(0, r[1], 0))
+		for k in 2:
+			Kit.cilindro(morto, 0.06, 0.05, 0.16, Vector3(-0.55 + k * 1.1, 0.03, 0.25 - k * 0.5), Kit.mat("casca", Color(0.22, 0.2, 0.22)), 5)
+		# a névoa do domo fecha devagar
+		m.set_shader_parameter("densidade", 0.0)
+		create_tween().tween_method(func(x: float) -> void: m.set_shader_parameter("densidade", x), 0.0, 3.4, 0.9)
 		if _pecas[i]:
 			_pecas[i].visible = false
 	elif not devorada and _domos[i] != null:
@@ -863,11 +879,45 @@ func bruma_recua() -> void:
 
 
 func bruma_avanca(casa := -1) -> void:
+	# a névoa engrossa e a onda de névoa vem da borda da ilha, fechando sobre a casa que a Bruma vai engolir
+	# (ou varrendo a ilha até o meio, se ela não engole nenhuma); o chão treme
 	var t := create_tween()
-	t.tween_method(_nevoa_forca, 1.0, 1.9, 0.6)
-	t.tween_method(_nevoa_forca, 1.9, 1.0, 2.0)
-	if casa >= 0:
-		_anel(centro_casa(casa) + Vector3(0, 0.1, 0), Color(0.6, 0.7, 0.78, 0.9), 2.0, 0.4, 0.6)
+	t.tween_method(_nevoa_forca, 1.0, 2.3, 0.7)
+	t.tween_method(_nevoa_forca, 2.3, 1.0, 2.6)
+	camera.tremer(0.08)
+	var alvo := centro_casa(casa) if casa >= 0 else Vector3.ZERO
+	Efeitos.onda_de_bruma(self, alvo, 6.6, 0.5 if casa >= 0 else 2.6, 1.2)
+	if casa < 0:
+		await get_tree().create_timer(1.0).timeout
+		return
+	_anel(alvo + Vector3(0, 0.1, 0), Color(0.6, 0.7, 0.78, 0.9), 2.0, 0.4, 0.6)
+	await get_tree().create_timer(1.0).timeout
+	await _desmoronar(casa)
+
+
+## A casa engolida: o terreno treme, racha, afunda e se desfaz em pedaços escuros que a névoa leva. Depois,
+## `mostrar` põe o domo de névoa e o chão morto no lugar.
+func _desmoronar(i: int) -> void:
+	var p: Node3D = _pecas[i]
+	var centro := posicao_da_peca(i)
+	camera.tremer(0.16)
+	Efeitos.rachadura(self, centro)
+	Efeitos.destrocos(self, centro)
+	if p == null or not p.visible:
+		await get_tree().create_timer(0.7).timeout
+		return
+	var orig := p.transform
+	var treme := create_tween()
+	for k in 8:
+		var lado := Vector3(0.05 if k % 2 == 0 else -0.05, 0, 0.03 if k % 3 == 0 else -0.03)
+		treme.tween_property(p, "position", orig.origin + lado, 0.04)
+	var t := create_tween().set_parallel()
+	t.tween_property(p, "position:y", orig.origin.y - 0.9, 0.85).set_delay(0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(p, "scale:y", 0.05, 0.85).set_delay(0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await t.finished
+	treme.kill()
+	p.visible = false
+	p.transform = orig
 
 
 ## Multiplica a densidade de todos os volumes da Bruma (1 = normal).

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3jefud81rtle"
-path="res://.godot/imported/recruta_sheet.png-2e7f7e09e2bce881d4fce14c103c233a.ctex"
+uid="uid://6amfdqmh4ubj"
+path="res://.godot/imported/ouro_bolsa.png-600ded09f9d712f8b978666212c83b4a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/recruta_sheet.png"
-dest_files=["res://.godot/imported/recruta_sheet.png-2e7f7e09e2bce881d4fce14c103c233a.ctex"]
+source_file="res://assets/ui/icones/ouro_bolsa.png"
+dest_files=["res://.godot/imported/ouro_bolsa.png-600ded09f9d712f8b978666212c83b4a.ctex"]
 
 [params]
 

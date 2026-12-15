@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8kagswy2qxgi"
-path="res://.godot/imported/mercenario_sheet.png-f901db2da106ae287def6564a525da47.ctex"
+uid="uid://dyaanofc54861"
+path="res://.godot/imported/pagina_escura_esq_3x.png-9ec2315de74bc624eaa7fe0bef5a9cd2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/mercenario_sheet.png"
-dest_files=["res://.godot/imported/mercenario_sheet.png-f901db2da106ae287def6564a525da47.ctex"]
+source_file="res://assets/ui/molduras/pagina_escura_esq_3x.png"
+dest_files=["res://.godot/imported/pagina_escura_esq_3x.png-9ec2315de74bc624eaa7fe0bef5a9cd2.ctex"]
 
 [params]
 

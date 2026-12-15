@@ -225,3 +225,79 @@ static func ao_por(pai: Node3D, pos: Vector3, id: String) -> void:
 			rachadura(pai, pos)
 		"estatua", "ponte", "relogio", "obelisco":
 			faiscas(pai, pos, Color("#c89af0"), 30)
+
+
+static var _tex_nevoa: ImageTexture
+
+
+## O rolo de névoa (uma mancha em pixel, com a borda em degraus de transparência), feito uma vez.
+static func _textura_nevoa() -> ImageTexture:
+	if _tex_nevoa:
+		return _tex_nevoa
+	var w := 32
+	var h := 24
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var dx := (x + 0.5 - w * 0.5) / (w * 0.5)
+			var dy := (y + 0.5 - h * 0.55) / (h * 0.5)
+			var d := sqrt(dx * dx + dy * dy)
+			# degraus (pixel art): bem cheio no meio, ralo na borda, xadrez no último anel
+			var a := 0.0
+			if d < 0.45:
+				a = 1.0
+			elif d < 0.7:
+				a = 0.7
+			elif d < 0.88:
+				a = 0.4
+			elif d < 1.0 and (x + y) % 2 == 0:
+				a = 0.25
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	_tex_nevoa = ImageTexture.create_from_image(img)
+	return _tex_nevoa
+
+
+## A Bruma avançando de verdade: um anel de rolos de névoa nasce na borda da ilha e se fecha sobre `alvo` (a
+## casa que ela vai engolir, ou o meio da ilha), crescendo e escurecendo, e depois se desfaz. Os rolos saem
+## de ângulos iguais (nada de sorteio); os de trás andam um pouco depois, como uma onda.
+static func onda_de_bruma(pai: Node3D, alvo: Vector3, raio_ini: float, raio_fim: float, duracao := 1.3, n := 36) -> void:
+	var tex := _textura_nevoa()
+	for k in n:
+		var ang := TAU * float(k) / float(n)
+		var dir := Vector3(cos(ang), 0.0, sin(ang))
+		var q := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		var tam := 1.7 + 0.5 * float(k % 3)
+		quad.size = Vector2(tam, tam * 0.75)
+		q.mesh = quad
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.albedo_texture = tex
+		var escuro := 0.06 * float(k % 3)
+		m.albedo_color = Color(0.36 - escuro, 0.43 - escuro, 0.49 - escuro, 0.0)
+		q.material_override = m
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pai.add_child(q)
+		var altura := 0.3 + 0.3 * float(k % 4) / 3.0
+		q.global_position = alvo + dir * (raio_ini + 0.7 * float(k % 2)) + Vector3(0, altura, 0)
+		var fim := alvo + dir * raio_fim * (0.6 + 0.2 * float(k % 3)) + Vector3(0, altura + 0.25, 0)
+		var atraso := 0.05 * float(k % 5)
+		var t := q.create_tween().set_parallel()
+		t.tween_property(q, "global_position", fim, duracao).set_delay(atraso).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		t.tween_property(m, "albedo_color:a", 0.8, duracao * 0.45).set_delay(atraso)
+		t.tween_property(q, "scale", Vector3.ONE * 1.6, duracao).set_delay(atraso)
+		t.chain().tween_property(m, "albedo_color:a", 0.0, 0.8)
+		t.chain().tween_callback(q.queue_free)
+
+
+## O terreno se desfazendo em pedaços escuros que a névoa leva para cima.
+static func destrocos(pai: Node3D, pos: Vector3) -> void:
+	rajada(pai, pos + Vector3(0, 0.15, 0), {"quantidade": 40, "vida": 1.6, "tamanho": 0.09, "vel": Vector2(0.5, 1.5),
+		"espalhar": 55.0, "direcao": Vector3(0, 1, 0), "gravidade": Vector3(0, 1.0, 0), "raio": 0.8, "giro": 180.0,
+		"freio": 0.6, "cores": [Color("#4a3a2c"), Color("#22202a"), Color(0.3, 0.34, 0.4, 0.0)]})
+	rajada(pai, pos + Vector3(0, 0.2, 0), {"quantidade": 16, "vida": 2.2, "tamanho": 1.2, "redonda": true,
+		"vel": Vector2(0.3, 0.7), "espalhar": 60.0, "gravidade": Vector3(0, 0.2, 0), "raio": 0.7, "escala_ini": 0.5,
+		"escala_fim": 2.2, "cores": [Color(0.3, 0.36, 0.42, 0.0), Color(0.3, 0.36, 0.42, 0.6), Color(0.2, 0.24, 0.3, 0.0)]})

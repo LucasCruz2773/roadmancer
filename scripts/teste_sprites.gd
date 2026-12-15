@@ -28,10 +28,6 @@ func _ready() -> void:
 	for i in [1, 2, 3, 5, 6, 8]:
 		r.estrada[i].por(r.nova_carta(["floresta", "trigo", "vila", "taverna", "lobos", "mercado"][[1, 2, 3, 5, 6, 8].find(i)]))
 	tabuleiro.mostrar_tudo(r.estrada)
-	# a comitiva: o mercenário da Taverna, dois recrutas e o caçador com o cão
-	r.escolta_temp = 2
-	r.escolta_perm = 1
-	tabuleiro.caravana.comitiva(r)
 	var nomes: Array = FILA
 	var so := Entrada.argumento("--fila=")
 	if so != "":

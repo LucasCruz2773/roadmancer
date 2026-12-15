@@ -145,8 +145,8 @@ func _montar_recursos() -> void:
 	_lanternas.size = Vector2(410, 150)
 	add_child(_lanternas)
 	_moedas = Moedas.new()
-	_moedas.position = Vector2(1500, 150)
-	_moedas.size = Vector2(220, 70)
+	_moedas.position = Vector2(1500, 146)
+	_moedas.size = Vector2(220, 78)
 	add_child(_moedas)
 	var h := HBoxContainer.new()
 	h.position = Vector2(1740, 158)
@@ -361,7 +361,7 @@ func posicao_de(qual: String) -> Vector2:
 
 
 func posicao_ouro() -> Vector2:
-	return _moedas.global_position + Vector2(40, 30)
+	return _moedas.global_position + Vector2(36, _moedas.size.y - 36)
 
 
 func _mudar_velocidade(v: float) -> void:
@@ -559,41 +559,34 @@ class Lanternas extends Control:
 
 ## O Ouro: uma pilha de moedas que cresce (até 3 montinhos) e o número ao lado.
 class Moedas extends Control:
+	## O Ouro: a bolsa de couro cheia de moedas (tools/gerar_icones_detalhados.py, em 3x) e o número; a bolsa
+	## dá um pulinho quando o Ouro muda, e o número corre até o valor novo.
+	const BOLSA := preload("res://assets/ui/icones/ouro_bolsa.png")
 	var ouro := 0
 	var _vis := 0.0
+	var _pulo := 0.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
-		tooltip_text = "Ouro: gasta na Feira"
+		tooltip_text = "OURO\nGasta na Feira (cartas, amuletos e serviços)."
 
 	func definir(n: int) -> void:
+		if n != ouro:
+			_pulo = 1.0
 		ouro = n
 
 	func _process(d: float) -> void:
 		_vis = lerpf(_vis, float(ouro), 1.0 - exp(-d * 8.0))
+		_pulo = maxf(0.0, _pulo - d * 3.2)
 		queue_redraw()
 
-	func _moeda(p: Vector2) -> void:
-		# 12x4 pixels de 3 px: borda escura, face clara em cima, lado escuro embaixo
-		draw_rect(Rect2(p + Vector2(6, 0), Vector2(24, 3)), Color("#3a2a0c"))
-		draw_rect(Rect2(p + Vector2(0, 3), Vector2(36, 6)), Color("#3a2a0c"))
-		draw_rect(Rect2(p + Vector2(3, 3), Vector2(30, 3)), Color("#ffe08a"))
-		draw_rect(Rect2(p + Vector2(3, 6), Vector2(30, 3)), Color("#d9a032"))
-		draw_rect(Rect2(p + Vector2(6, 9), Vector2(24, 3)), Color("#8a5c18"))
-
 	func _draw() -> void:
-		var n := mini(int(round(_vis)), 30)
-		var base := Vector2(0, size.y - 14)
-		for k in n:
-			var monte := k / 10
-			var nivel := k % 10
-			_moeda(base + Vector2(monte * 27 + (3 if nivel % 2 else 0), -nivel * 6 - monte * 0))
+		var sobe := floorf(sin(_pulo * PI) * 4.0) * 3.0
+		draw_texture_rect(BOLSA, Rect2(Vector2(0, size.y - 72 - sobe), Vector2(72, 72)), false)
 		var fn := Estilo.negrito()
-		var texto := str(ouro)
-		var montes := maxi(1, int(ceil(float(n) / 10.0)))
-		var x := (montes - 1) * 27.0 + 36.0 + 14.0
-		draw_string(fn, Vector2(x + 3, size.y - 13), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Estilo.UI_CONTORNO)
-		draw_string(fn, Vector2(x, size.y - 16), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Estilo.UI_OURO_CLARO)
+		var texto := str(int(round(_vis)))
+		draw_string(fn, Vector2(86 + 3, size.y - 13), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Estilo.UI_CONTORNO)
+		draw_string(fn, Vector2(86, size.y - 16), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Estilo.UI_OURO_CLARO)
 
 
 ## Quantas cartas ainda dá para pôr na Etapa: cartinhas acesas e apagadas.

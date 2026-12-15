@@ -194,6 +194,56 @@ cantos(capa, {
 })
 salvar(capa, "capa")
 
+-- ===================== o livro escuro (o Grimório) =====================
+-- velino escurecido (quase couro), com a sombra da dobra; a capa de couro negro com cantoneiras de ferro
+local ESC = {
+  A = c("120e12"), B = c("1c1619"), C = c("261e20"), D = c("30262a"), E = c("3a2e30"), G = c("46383a"),
+}
+for k, v in pairs(ESC) do COR[k] = v end
+local function velino(x, y)
+  local v = h(x, y, 8)
+  if v < 0.07 then return "C" end
+  if v > 0.96 then return "E" end
+  return "D"
+end
+local function pagina_escura(esquerda)
+  local W, H = 32, 32
+  local img = img_de(W, H)
+  for y = 0, H - 1 do
+    for x = 0, W - 1 do
+      local dx_lomb = esquerda and (W - 1 - x) or x
+      local d = math.min(x, y, W - 1 - x, H - 1 - y)
+      local ch = velino(x, y)
+      if dx_lomb <= 0 then ch = "A"
+      elseif dx_lomb == 1 then ch = "B"
+      elseif dx_lomb <= 3 then ch = "C"
+      elseif d == 0 then ch = "O"
+      elseif d == 1 then ch = "B"
+      elseif d == 2 then ch = "C" end
+      if y == 0 or y == H - 1 then ch = "O" end
+      px(img, x, y, ch)
+    end
+  end
+  return img
+end
+salvar(pagina_escura(true), "pagina_escura_esq")
+salvar(pagina_escura(false), "pagina_escura_dir")
+local capa_escura = nove(32, 32, { { "O", "O" }, { "b", "a" }, { "A", "A" }, { "B", "A" }, { "c", "a" }, { "B", "A" } },
+  function(x, y) return (h(x, y, 9) < 0.12) and "A" or "B" end)
+cantos(capa_escura, {
+  "OOOOOOOOOO",
+  "OeddcccbO.",
+  "OdeddcbO..",
+  "OddWdbO...",
+  "OcddbO....",
+  "OccbO.....",
+  "OcbO......",
+  "ObO.......",
+  "OO........",
+  "O.........",
+})
+salvar(capa_escura, "capa_escura")
+
 -- ===================== a fita de marcador =====================
 local fita = img_de(10, 24)
 texto(fita, 0, 0, {

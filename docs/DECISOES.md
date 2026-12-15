@@ -170,3 +170,17 @@ camadas que correm), a lua, a Bruma em faixas; o progresso é uma fileira de lan
 estrada moderna com faixa.
 **Verso das cartas**: couro de noite gravado, filete de ouro e o selo da lanterna acesa sobre a Bruma.
 **Amuletos e feitiços** redesenhados em 24x24, com mais tons (os amuletos em slots de ferro).
+
+### Ajustes pedidos em 15/12 (depois de ver a rodada 3)
+- **Sem comitiva andando com a carroça** (às vezes saía do mapa): fica só o guerreiro (a Escolta). No duelo,
+  a escolta e o monstro ficam sempre em cima da ilha. A ideia de unidades extras fica para depois.
+- **Tela de início não é um print do jogo**: arte pintada que lembra o jogo (a estrada de cartas até Lume, a
+  caravana no morro, a torre em ruína com a lua e os corvos). Logo e menu centralizados; sem o subtítulo
+  "Cartas que viram caminho".
+- **Só o Grimório é livro**, e livro escuro (velino escurecido, couro negro, letra cor de osso). A escolha do
+  guia, o Diário da Jornada (recordes, desbloqueios com o quanto falta, a jornada salva) e as opções viraram
+  telas próprias, em placas escuras.
+- **O Ouro é uma bolsa de couro com moedas** (no HUD e na Feira), no lugar da pilha de moedinhas.
+- **A Bruma avança de verdade**: quando a Luz não chega ao Limiar, a névoa engrossa, uma onda de névoa vem
+  da borda da ilha e fecha na casa que a Bruma engole; o terreno treme, racha, afunda e se desfaz em pedaços
+  escuros; fica o chão morto embaixo do domo de névoa. O mesmo no Espantalho Faminto.

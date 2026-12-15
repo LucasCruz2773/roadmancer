@@ -82,7 +82,7 @@ static func rotulo_sombra(texto: String, tamanho := F_NORMAL, cor := LUZ, grosso
 const KIT := {
 	"placa": [8, 7], "placa_simples": [4, 4], "pergaminho": [5, 4], "botao": [6, 4], "botao_sobre": [6, 4],
 	"botao_apertado": [6, 4], "botao_desligado": [6, 4], "dica": [3, 3], "pagina_esq": [4, 3], "pagina_dir": [4, 3],
-	"capa": [10, 6],
+	"capa": [10, 6], "capa_escura": [10, 6], "pagina_escura_esq": [4, 3], "pagina_escura_dir": [4, 3],
 }
 static var _kit := {}
 

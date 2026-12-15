@@ -1,7 +1,7 @@
 class_name Caravana
 extends Node3D
 ## A última caravana (GDD, "Caravana viva"): a carroça 3D leva Lume, a semente de luz, acesa lá dentro; o
-## cavalo puxa e a escolta vai atrás. Cavalo e escolta são sprites de pixel art (SpritePixel, desenhados no
+## cavalo puxa e a escolta (o guerreiro) vai atrás, seguindo a estrada. Cavalo e escolta são sprites de pixel art (SpritePixel, desenhados no
 ## Aseprite: tools/pixel/cavalo.lua e escolta.lua), em pé no mundo 3D e virados para a câmera. Eles
 ## comemoram Constelações, se assustam com Covis, e a escolta encara o monstro e apara os golpes.
 ##
@@ -11,11 +11,8 @@ extends Node3D
 const ESCALA_CARROCA := 3.0
 const FRENTE_CAVALO := 1.95 ## distância do centro da carroça até o cavalo (metros)
 const ATRAS_ESCOLTA := 1.45
-const PASSO_FILA := 0.95 ## distância entre um da comitiva e o próximo, na fila atrás da escolta
-## A comitiva: cada ponto de Escolta além da base vira gente de verdade andando atrás da carroça, em fila.
-## O mercenário vem com cada Taverna na estrada; os recrutas, com o Recrutamento (na Etapa); o caçador e o
-## cão, com cada Caçada (para sempre). Até este tanto de cada um aparece.
-const MAX_COMITIVA := {"mercenario": 2, "recruta": 4, "cacador": 2}
+## Onde a escolta pode pisar: dentro da ilha (a pedra vai até 5,6 m do centro; sobra uma margem).
+const LIMITE_ILHA := 4.9
 const COR_APARO := Color(1.0, 0.86, 0.5)
 const COR_DOR := Color(1.0, 0.42, 0.32)
 
@@ -31,9 +28,8 @@ var _lume: OmniLight3D
 var _encarando := false
 var _repouso := "parado" ## a pose da escolta entre um golpe e outro (guarda no combate)
 var escala_sprites := 1.0 ## o menu põe a caravana mais perto da câmera e aumenta (pixel do sprite = 2 do render)
-var _comitiva := {} ## tipo -> Array de SpritePixel (o caçador leva o cão junto, em "cao")
 var _rastro: Array[Vector3] = [] ## por onde a caravana passou (o mais novo primeiro): a escolta e a fila seguem
-var seguir_rastro := true ## a escolta e a comitiva andam atrás pela estrada (o menu desliga e arruma à mão)
+var seguir_rastro := true ## a escolta anda atrás da carroça pela estrada (o menu desliga e arruma à mão)
 
 
 func _ready() -> void:
@@ -109,8 +105,6 @@ func viajar(ponto: Vector3, duracao: float) -> void:
 	cavalo.tocar("anda")
 	if not _encarando:
 		escolta.tocar("anda")
-	for s in _fila():
-		s.tocar("anda")
 	var t := create_tween()
 	t.tween_property(self, "global_position", ponto, duracao)
 	await t.finished
@@ -124,8 +118,6 @@ func _parar() -> void:
 	_andando = false
 	cavalo.tocar("parado")
 	escolta.tocar(_repouso)
-	for s in _fila():
-		s.tocar("parado")
 
 
 func _orientar(d: Vector3, imediato: bool) -> void:
@@ -166,8 +158,6 @@ func _process(_delta: float) -> void:
 		cavalo.virar_para(direcao)
 		if not _encarando:
 			escolta.virar_para(direcao)
-		for s in _fila():
-			s.virar_para(direcao)
 
 
 # ======================================================================
@@ -181,13 +171,9 @@ func _volta() -> String:
 func comemorar() -> void:
 	escolta.tocar("comemora", false, _volta())
 	cavalo.tocar("relincha", false, "anda" if _andando else "parado")
-	for s in _fila():
-		s.tocar("comemora", false, "anda" if _andando else "parado")
 
 
 func assustar() -> void:
-	for s in _fila():
-		s.tocar("susto", false, "anda" if _andando else "parado")
 	escolta.tocar("susto", false, _volta())
 	cavalo.tocar("empina", false, "parado")
 
@@ -242,80 +228,47 @@ func posicao_escolta() -> Vector3:
 	return escolta.global_position
 
 
-## O combate começa: a escolta sai de trás da carroça e vai para o lado da caravana que dá para a câmera,
-## para o duelo não ficar escondido atrás da carroça e do cavalo. Devolve onde ela fica.
+## O combate começa: a escolta vai para um lugar à vista, perto da caravana: do lado que dá para a câmera,
+## do lado de dentro da ilha, atrás da carroça ou na frente do cavalo, o que ficar em cima da ilha e mais
+## longe (na tela) da carroça e do cavalo, para o duelo não ficar escondido. Devolve onde ela fica.
 func ir_ao_duelo() -> Vector3:
 	_encarando = true
 	_repouso = "guarda"
 	var cam := get_viewport().get_camera_3d()
+	var d := direcao
+	var lado := Vector3(-d.z, 0.0, d.x)
 	var para_camera := Vector3.BACK
 	if cam:
 		para_camera = cam.global_position - global_position
 		para_camera.y = 0.0
 		para_camera = para_camera.normalized()
-	var alvo := global_position + para_camera * 1.9
-	escolta.create_tween().tween_property(escolta, "global_position", alvo, 0.22).set_trans(Tween.TRANS_SINE)
+	if lado.dot(para_camera) < 0.0:
+		lado = -lado
+	var c := global_position
+	var lugares := [c + lado * 1.9, c - lado * 1.9, c - d * 2.7, c + d * 3.9]
+	var melhor := c - d * ATRAS_ESCOLTA
+	var nota := -INF
+	for p: Vector3 in lugares:
+		if absf(p.x) > LIMITE_ILHA or absf(p.z) > LIMITE_ILHA:
+			continue
+		var n := 0.0
+		if cam:
+			var tela := cam.unproject_position(p)
+			n = minf(tela.distance_to(cam.unproject_position(c)), tela.distance_to(cam.unproject_position(cavalo.global_position)))
+			# na frente da carroça (mais perto da câmera) ganha um pouco
+			if cam.global_position.distance_to(p) < cam.global_position.distance_to(c):
+				n += 25.0
+		if n > nota:
+			nota = n
+			melhor = p
+	escolta.create_tween().tween_property(escolta, "global_position", melhor, 0.22).set_trans(Tween.TRANS_SINE)
 	escolta.tocar("anda")
-	return alvo
+	return melhor
 
 
 # ======================================================================
-# a comitiva
+# o rastro (a escolta segue a carroça pela estrada)
 # ======================================================================
-
-## Acerta quem anda com a caravana conforme a jornada (chamada a cada vez que a tela atualiza).
-func comitiva(run: Run) -> void:
-	if run == null:
-		return
-	var tavernas := 0
-	for c in run.estrada:
-		if c.id_efetivo() == "taverna" and not c.devorada:
-			tavernas += 1
-	var querem := {"mercenario": tavernas, "recruta": run.escolta_temp, "cacador": run.escolta_perm}
-	var mudou := false
-	for tipo: String in querem:
-		var lista: Array = _comitiva.get(tipo, [])
-		var n := mini(int(querem[tipo]), int(MAX_COMITIVA[tipo]))
-		while lista.size() < n:
-			var novo := SpritePixel.criar(tipo, escala_sprites)
-			add_child(novo)
-			lista.append(novo)
-			if tipo == "cacador":
-				var cao := SpritePixel.criar("cao", escala_sprites)
-				add_child(cao)
-				var caes: Array = _comitiva.get("cao", [])
-				caes.append(cao)
-				_comitiva["cao"] = caes
-			mudou = true
-		while lista.size() > n:
-			var sai: SpritePixel = lista.pop_back()
-			Efeitos.baforada(self, sai.position, 0.6)
-			sai.queue_free()
-			if tipo == "cacador":
-				var caes: Array = _comitiva.get("cao", [])
-				if not caes.is_empty():
-					var cao: SpritePixel = caes.pop_back()
-					cao.queue_free()
-			mudou = true
-		_comitiva[tipo] = lista
-	if mudou:
-		_arrumar_fila(true)
-		for s in _fila():
-			if not s.has_meta("chegou"):
-				s.set_meta("chegou", true)
-				Efeitos.poeira(self, s.position)
-				s.tocar("comemora", false, "anda" if _andando else "parado")
-
-
-## Todos da comitiva, na ordem da fila (caçadores primeiro, depois mercenários e recrutas; o cão vai ao lado).
-func _fila() -> Array[SpritePixel]:
-	var t: Array[SpritePixel] = []
-	for tipo in ["cacador", "cao", "mercenario", "recruta"]:
-		for s in _comitiva.get(tipo, []):
-			if is_instance_valid(s):
-				t.append(s)
-	return t
-
 
 ## O rastro começa com a estrada de trás (a caravana estaciona entre a casa 16 e a 1: atrás dela vêm a 16,
 ## a 15...), para a fila já nascer em cima da estrada.
@@ -348,35 +301,14 @@ func _atras(dist: float) -> Array:
 	return [a - direcao * resto, direcao]
 
 
-## A escolta e a comitiva seguem a caravana pela estrada, um atrás do outro, alternando um passo para cada
-## lado; o cão anda ao lado do caçador.
+## A escolta segue a caravana pela estrada, pelo rastro (vira a curva depois da carroça, como de verdade).
 func _seguir() -> void:
 	if not seguir_rastro or not is_inside_tree():
 		return
 	if not _encarando:
 		var r := _atras(ATRAS_ESCOLTA)
-		# volta para a fila devagar (depois do duelo ela vem andando, não pula)
+		# volta para trás da carroça devagar (depois do duelo ela vem andando, não pula)
 		escolta.position = escolta.position.lerp(Vector3(r[0]) - global_position, 0.2)
 		escolta.virar_para(r[1])
-	var k := 0
-	var caes: Array = _comitiva.get("cao", [])
-	for tipo in ["cacador", "mercenario", "recruta"]:
-		var lista: Array = _comitiva.get(tipo, [])
-		for i in lista.size():
-			var s: SpritePixel = lista[i]
-			k += 1
-			var r := _atras(ATRAS_ESCOLTA + PASSO_FILA * k)
-			var dir: Vector3 = r[1]
-			var lado := Vector3(-dir.z, 0.0, dir.x)
-			var desvio := 0.26 if k % 2 == 1 else -0.26
-			s.position = Vector3(r[0]) + lado * desvio - global_position
-			if not _encarando:
-				s.virar_para(dir)
-			if tipo == "cacador" and i < caes.size():
-				var cao: SpritePixel = caes[i]
-				cao.position = Vector3(r[0]) + lado * (-desvio * 1.8) + dir * 0.2 - global_position
-				cao.virar_para(dir)
 
 
-func _arrumar_fila(_imediato: bool) -> void:
-	_seguir()

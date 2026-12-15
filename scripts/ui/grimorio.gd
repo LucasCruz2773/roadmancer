@@ -1,8 +1,9 @@
 class_name Grimorio
 extends Control
-## O Grimório: um livro grande com todas as cartas e amuletos do jogo (sem montar baralho antes da jornada:
+## O Grimório: o livro escuro com todas as cartas e amuletos do jogo (sem montar baralho antes da jornada:
 ## é para conhecer e cobiçar). As cartas vêm por tipo (Terrenos, Povoados, Covis, Maravilhas, Feitiços),
-## seis por página; as trancadas aparecem em silhueta com o que falta para liberar; no fim, os amuletos.
+## seis por página; as trancadas aparecem de costas (o verso escurecido) com o que falta para liberar; no
+## fim, os amuletos.
 ## As setas (ou ← →) viram as páginas; Esc ou FECHAR volta para o menu.
 
 signal fechou
@@ -30,7 +31,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var fundo := ColorRect.new()
-	fundo.color = Color(0.02, 0.02, 0.04, 0.62)
+	fundo.color = Color(0.01, 0.01, 0.02, 0.78)
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fundo)
@@ -41,7 +42,7 @@ func _ready() -> void:
 	_livro = Livro.new(TAM)
 	_livro.position = Vector2((1920 - TAM.x) * 0.5, 150)
 	add_child(_livro)
-	var titulo := Estilo.rotulo_sombra("GRIMÓRIO", Estilo.F_GRANDE, Estilo.UI_OURO_CLARO, true)
+	var titulo := Estilo.rotulo_sombra("GRIMÓRIO", Estilo.F_GRANDE, Livro.OURO, true)
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	titulo.position = Vector2(0, 44)
 	titulo.size = Vector2(1920, 70)
@@ -67,7 +68,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _fechar() -> void:
 	fechou.emit()
-	queue_free()
 
 
 func _montar_folhas() -> void:
@@ -123,7 +123,7 @@ func _pagina(v: VBoxContainer, folha: Dictionary, numero: int, da_esquerda: bool
 		for aid in folha["amuletos"]:
 			v.add_child(_amuleto(String(aid)))
 	else:
-		v.add_child(Livro.texto("A estrada continua no jogo completo.", Estilo.F_PEQUENA, Estilo.TINTA_SUAVE, true))
+		v.add_child(Livro.texto("A estrada continua no jogo completo.", Estilo.F_PEQUENA, Livro.OSSO_SUAVE, true))
 	var mola := Control.new()
 	mola.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(mola)
@@ -138,7 +138,7 @@ func _pagina(v: VBoxContainer, folha: Dictionary, numero: int, da_esquerda: bool
 	var meio := Control.new()
 	meio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pe.add_child(meio)
-	pe.add_child(Estilo.rotulo("— %d —" % (numero + 1), Estilo.F_PEQUENA, Estilo.TINTA_SUAVE))
+	pe.add_child(Estilo.rotulo("— %d —" % (numero + 1), Estilo.F_PEQUENA, Livro.OSSO_SUAVE))
 	var meio2 := Control.new()
 	meio2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pe.add_child(meio2)
@@ -170,7 +170,8 @@ func _carta(cid: String) -> Control:
 	cv.pivot_offset = Vector2.ZERO
 	caixa.add_child(cv)
 	if _trancada(cid):
-		cv.modulate = Color(0.1, 0.085, 0.12)
+		cv.virada = true
+		cv.modulate = Color(0.42, 0.38, 0.44)
 		var aviso := Estilo.rotulo_sombra("TRANCADA\n\n" + String(TRANCAS[cid][1]), Estilo.F_PEQUENA, Estilo.PERGAMINHO, false)
 		aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -197,7 +198,7 @@ func _amuleto(aid: String) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_child(Estilo.rotulo(String(d["nome"]), Estilo.F_PEQUENA, Estilo.TINTA, true))
-	v.add_child(Livro.texto(String(d["texto"]), Estilo.F_PEQUENA, Estilo.TINTA_SUAVE))
+	v.add_child(Estilo.rotulo(String(d["nome"]), Estilo.F_PEQUENA, Livro.OURO, true))
+	v.add_child(Livro.texto(String(d["texto"]), Estilo.F_PEQUENA, Livro.OSSO))
 	linha.add_child(v)
 	return linha

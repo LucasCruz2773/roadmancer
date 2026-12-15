@@ -21,7 +21,7 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
 ## Projeto Godot
 - Godot: `/Users/mac/Downloads/Godot_mono.app/Contents/MacOS/Godot` (4.7.2). Aseprite:
   `/Applications/Aseprite.app/Contents/MacOS/aseprite`.
-- Cena inicial: `scenes/menu_principal.tscn` (o vale, o logo, JOGAR/CONTINUAR/OPÇÕES/SAIR). A partida:
+- Cena inicial: `scenes/menu_principal.tscn` (a arte da estrada de cartas, o logo e o menu). A partida:
   `scenes/partida.tscn` (`scripts/partida.gd`). Vitrine das peças: `scenes/vitrine.tscn` (Q/E giram, 1/2/3
   trocam a página, P testa o pop-up).
 - Autoloads: `Entrada` (ações de teclado/controle; modo de teste; tela cheia), `Som` (escada sonora
@@ -62,38 +62,45 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
   cada quadro). `tools/pixel/base.lua`: paleta, carimbo das peças, contorno de fora, espelho, troca de cor.
   A Escolta e o cavalo montam os quadros com peças (cabeça, tronco, braços, pernas nas poses do passo); os
   outros têm cada quadro escrito inteiro. Personagens: escolta, cavalo, mercador; monstros: lobo, goblin,
-  esqueleto, harpia, mímico, dragão, corvo, espantalho; comitiva: mercenário, recruta, caçador, cão;
-  retratos dos guias (`retrato_mira`, `retrato_corvin`, `retrato_morwen`); `carroca2d` (só para a interface).
+  esqueleto, harpia, mímico, dragão, corvo, espantalho; retratos dos guias (`retrato_mira`, `retrato_corvin`,
+  `retrato_morwen`); `carroca2d` (só para a interface). `tools/pixel/prancha.lua` junta imagens ampliadas
+  numa prancha para conferir.
   Na interface, `SpriteUI` (`scripts/ui/sprite_ui.gd`) toca as mesmas folhas.
-  Bancada: `scenes/testes/teste_sprites.tscn` (a caravana com a comitiva e a fila dos monstros;
-  `-- --captura=<pasta>`, `--fila=lobo,goblin` para escolher).
+  Bancada: `scenes/testes/teste_sprites.tscn` (a caravana e a fila dos monstros; `-- --captura=<pasta>`,
+  `--fila=lobo,goblin` para escolher).
 - `Tabuleiro` (`scripts/mundo/tabuleiro.gd`): ilha de pedra flutuando na Bruma, grade 5x5 (16 casas no laço,
   a praça da Fogueira no miolo); número da casa só com o mouse em cima; efeitos de terreno (`efeito_ao_por`,
-  `molhar`, `queimar`, `varrer_nevoa`, `encantar`) e os olhos na Bruma. `Efeitos` (`efeitos.gd`): rajadas de
-  partículas (folhas, respingos, esporos, pétalas, brasas, chuva, baforada de névoa, rachadura).
+  `molhar`, `queimar`, `varrer_nevoa`, `encantar`) e os olhos na Bruma. `bruma_avanca(casa)` (await): a onda
+  de névoa vem da borda da ilha e fecha na casa, o terreno racha, afunda e se desfaz; depois o domo de névoa
+  e o chão morto (bancada: `scenes/testes/teste_bruma.tscn`). `Efeitos` (`efeitos.gd`): rajadas de
+  partículas (folhas, respingos, esporos, pétalas, brasas, chuva, baforada, rachadura, destroços) e a
+  `onda_de_bruma`.
 - `Pecas` (`scripts/mundo/pecas.gd`): o diorama de cada carta, no espaço do lote (x de -0,96 a 0,96; z de
   -0,67 a 0,67, a estrada em +z), cada pedaço numa **dobra** (`Kit.dobra`) que se levanta no pop-up.
-- `Caravana`: carroça 3D, o cavalo e a escolta (sprites); a escolta e a comitiva (mercenários das Tavernas,
-  recrutas do Recrutamento, caçador e cão da Caçada) seguem o rastro da caravana pela estrada. Encara o
-  monstro (o duelo fica lado a lado na tela), apara, golpeia e comemora.
-- `Barraca`: a barraca do Mercador Errante (a Feira no mundo). `Vale`: o cenário da tela de início.
+- `Caravana`: carroça 3D, o cavalo e a escolta (sprites); a escolta segue o rastro da carroça pela estrada.
+  No combate ela vai para um lugar à vista e em cima da ilha (`ir_ao_duelo`) e o duelo fica lado a lado na
+  tela; apara, golpeia e comemora. Nada de comitiva andando junto (a equipe tirou: saía do mapa).
+- `Barraca`: a barraca do Mercador Errante (a Feira no mundo).
 - A ilustração da carta é o próprio diorama fotografado (`ArteCartas`, 104x75, mostrado 2x na carta).
 - Interface (`Estilo`): as molduras do kit desenhado à mão (abaixo), pergaminho onde se lê. `CartaVisual`
   (tarô com marcadores em ícone de `Cartas.MARCAS`; flutua, inclina, vira, arrasta; o verso é o selo da
-  lanterna), `Mao` (leque, baralho no canto, dica da carta), `HUD` (lanternas penduradas, pilha de moedas,
+  lanterna), `Mao` (leque, baralho no canto, dica da carta), `HUD` (lanternas penduradas, a bolsa de Ouro,
   barra do Limiar com a prévia, os amuletos em slots), `Feira` (varal, bandeja, balão do mercador), `Aparo`
   (anel que encolhe; Espaço apara, W salta), `Tutorial` (a Mira com o retrato em pixel art e a seta).
 - Logo: `assets/ui/logo.aseprite` (camadas e tag "loop"), gerado por `tools/logo_roadmancer.lua`: letras de
   ouro simples e o O de ROAD é uma lanterna acesa; o menu toca `logo_sheet.png` (8 quadros de 100 ms) em 6x.
 - Interface "livro de fantasia" em pixel art, sem cara de IA: o kit de molduras desenhado à mão
   (`tools/pixel/molduras.lua` → `assets/ui/molduras`: placa de madeira com ferro e ouro, pergaminho, botões
-  de couro, a dica do mouse, páginas e capa de livro, fita, o verso das cartas) entra por `Estilo.kit()`,
-  `Estilo.moldura()` e `Estilo.botao()`. `Livro` (`scripts/ui/livro.gd`): o livro aberto dos menus (páginas,
-  entradas a tinta, chaves, régua, virar a página). O tema global (`assets/ui/tema.tres`, feito por
+  de couro, a dica do mouse, páginas e capa do livro escuro, fita, o verso das cartas) entra por
+  `Estilo.kit()`, `Estilo.moldura()` e `Estilo.botao()`. `Painel` (`scripts/ui/painel.gd`): as peças das telas
+  escuras (títulos de ouro, entradas do menu, chave, régua). O tema global (`assets/ui/tema.tres`, feito por
   `tools/gerar_tema.gd`) põe a fonte de pixel e a dica do mouse em pergaminho.
-- Menu: o Diário da Jornada (JOGAR → escolha do guia com retrato e baralho inicial; CONTINUAR; GRIMÓRIO;
-  OPÇÕES; SAIR). `Grimorio` (`scripts/ui/grimorio.gd`): todas as cartas por tipo e os amuletos; as trancadas
-  em silhueta com o que libera.
+- Tela de início: `ArteInicio` (a arte pintada em código: a estrada de cartas até Lume, a caravana no morro,
+  a torre com a lua e os corvos; lembra o jogo sem ser um print dele), o logo e o menu no meio (JOGAR,
+  CONTINUAR, DIÁRIO, GRIMÓRIO, OPÇÕES, SAIR). Telas: `EscolhaGuia` (retratos, habilidade, baralho inicial),
+  `Diario` (recordes, desbloqueios com quanto falta, a jornada salva), `TelaOpcoes`, e o `Grimorio` — o único
+  livro (`Livro`, escuro: velino e couro negro), com todas as cartas por tipo (as trancadas de costas, com o
+  que libera) e os amuletos.
 
 ### Ferramentas (tools/)
 - `python3 tools/gerar_texturas.py` (texturas), `gerar_fonte.py` (fontes pixel, com minúsculas e acentos;

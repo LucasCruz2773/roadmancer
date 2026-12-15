@@ -43,11 +43,9 @@ var _previa := {}
 
 
 
-## O HUD e a comitiva da caravana acompanham a jornada.
+## O HUD acompanha a jornada.
 func _atualizar_tela() -> void:
 	hud.atualizar(run)
-	if tabuleiro and tabuleiro.caravana:
-		tabuleiro.caravana.comitiva(run)
 
 
 func _ready() -> void:
@@ -823,6 +821,8 @@ func _animar(eventos: Array) -> void:
 				await _espera(0.5)
 			"espantalho":
 				var i: int = ev["casa"]
+				if not ev["salvou"]:
+					await tabuleiro.bruma_avanca(i)
 				tabuleiro.mostrar(i, run.estrada[i])
 				hud.faixa("O TRIGO RESISTE!" if ev["salvou"] else "A BRUMA ENGOLIU O TRIGO",
 					Estilo.OURO if ev["salvou"] else Estilo.BRUMA, 0.7, Estilo.F_GRANDE)
@@ -963,13 +963,14 @@ func _mostrar_resultado(r: Dictionary) -> void:
 	else:
 		Som.efeito("lanterna_apaga")
 		var dev: int = r["devorada"]
-		tabuleiro.bruma_avanca(dev)
 		var sub := "Luz %s < Limiar %s · %s" % [Cartas.numero(r["luz"]), Cartas.numero(r["limiar"]),
 			"duas Lanternas se apagaram" if int(r["lanternas_perdidas"]) > 1 else "uma Lanterna se apagou"]
 		hud.faixa("A BRUMA AVANÇA", Estilo.BRUMA, 1.2, Estilo.F_ENORME, sub)
-		await get_tree().create_timer(0.5).timeout
 		if dev >= 0:
 			Som.efeito("devora")
+		# a onda de névoa vem da borda e, se engolir uma casa, o terreno dela se desfaz antes do domo
+		await tabuleiro.bruma_avanca(dev)
+		if dev >= 0:
 			tabuleiro.mostrar(dev, run.estrada[dev])
 	_atualizar_tela()
 	await get_tree().create_timer(1.4).timeout
