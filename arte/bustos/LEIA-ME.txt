@@ -1,0 +1,15 @@
+ROADMANCER     /     BUSTOS ANIMADOS
+
+Mira, a Cartógrafa
+Corvin, o Mercador
+Morwen, a Druida
+
+Para usar no jogo, importe uma folha por personagem da pasta PNG.
+Cada quadro tem 64 × 64 pixels em RGBA de 32 bits, com transparência.
+A folha de 512 × 256 pixels tem 8 colunas e 4 linhas, sem margem ou intervalo.
+Comece no canto superior esquerdo, percorra cada linha para a direita e passe à linha seguinte.
+Reproduza os quadros 0 a 31 em loop, 100 ms por quadro (10 fps, 3,2 segundos).
+As pausas fazem parte da animação. Os três bustos já piscam em momentos diferentes.
+Alinhe pelo centro da base de cada célula. Amplie por múltiplos inteiros com filtro Nearest ou Point.
+
+A pasta Quadros traz os PNGs individuais. A pasta Aseprite contém os três arquivos editáveis com uma camada de pixels por personagem e a animação idle. Os GIFs são prévias ampliadas. O arquivo Bustos.json traz as coordenadas de recorte.

@@ -1,1 +1,1 @@
-{"w": 34, "h": 26, "pes": 25, "quadros": 7, "anims": {"parado": [0, 4, [400, 220, 500, 160]], "bote": [4, 2, [160, 260]], "ferido": [6, 1, 260]}}
+{"w": 56, "h": 48, "pes": 41, "quadros": 51, "anims": {"parado": [0, 8, 143.0], "anda": [8, 8, 77.0], "frente_parado": [16, 8, 143.0], "frente_anda": [24, 8, 77.0], "costas_parado": [32, 8, 143.0], "costas_anda": [40, 8, 77.0], "bote": [48, 2, [200, 300]], "ferido": [50, 1, 300]}}

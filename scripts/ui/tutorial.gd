@@ -1,6 +1,6 @@
 class_name Tutorial
 extends Control
-## A Mira ensina o jogo na primeira jornada: o retrato dela em pixel art (tools/pixel/retratos.lua, pisca),
+## A Mira ensina o jogo na primeira jornada: o busto animado dela (a arte da equipe, arte/bustos),
 ## um balão de pergaminho com uma frase curta e uma seta dourada pulando em cima do que importa.
 ## Cada passo aparece uma vez. "Pular" desliga o resto; nas Opções dá para rever. No teste automático, nada.
 
@@ -29,9 +29,7 @@ var _ativo := ""
 var _painel: Control
 var _texto: Label
 var _seta: Seta
-var _retrato: TextureRect
-var _atlas: AtlasTexture
-var _t := 0.0
+var _retrato: SpriteUI
 
 
 func _init() -> void:
@@ -105,15 +103,7 @@ func _montar() -> void:
 	var moldura := PanelContainer.new()
 	moldura.add_theme_stylebox_override("panel", Estilo.moldura(Estilo.UI_NOITE, true, 6))
 	h.add_child(moldura)
-	_atlas = AtlasTexture.new()
-	_atlas.atlas = load("res://assets/sprites/retrato_mira_sheet.png")
-	_atlas.region = Rect2(0, 0, 48, 48)
-	_retrato = TextureRect.new()
-	_retrato.texture = _atlas
-	_retrato.custom_minimum_size = Vector2(144, 144)
-	_retrato.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_retrato.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_retrato.stretch_mode = TextureRect.STRETCH_SCALE
+	_retrato = SpriteUI.criar("retrato_mira", "parado", 2)
 	moldura.add_child(_retrato)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
@@ -135,14 +125,6 @@ func _montar() -> void:
 	botoes.add_child(pula)
 	_seta = Seta.new()
 	add_child(_seta)
-
-
-func _process(delta: float) -> void:
-	if not visible or _atlas == null:
-		return
-	_t += delta
-	var q := 1 if fmod(_t, 2.8) > 2.65 else 0
-	_atlas.region = Rect2(q * 48, 0, 48, 48)
 
 
 ## A seta dourada que pula em cima do que a Mira está mostrando.

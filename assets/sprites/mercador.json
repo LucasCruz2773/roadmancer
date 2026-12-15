@@ -1,1 +1,1 @@
-{"w": 48, "h": 62, "pes": 48, "quadros": 8, "anims": {"parado": [0, 2, 520], "acena": [2, 4, 150], "comemora": [6, 2, 200]}}
+{"w": 40, "h": 40, "pes": 35, "quadros": 54, "anims": {"parado": [0, 8, 200.0], "anda": [8, 8, 91.0], "frente_parado": [16, 8, 200.0], "frente_anda": [24, 8, 91.0], "costas_parado": [32, 8, 200.0], "costas_anda": [40, 8, 91.0], "acena": [48, 4, 150], "comemora": [52, 2, 200]}}
