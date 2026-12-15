@@ -21,5 +21,5 @@ Abra a pasta no Godot 4.7 e rode (F5). No menu, escolha a jornada com a Mira.
 - As regras da Procissão com as 40 cartas, 12 amuletos, 6 Constelações e 4 edições do GDD, testadas.
 - O tabuleiro em diorama: ilha flutuando na Bruma, 16 casas, a Fogueira que mede o Fervor, a caravana.
 - As cartas desdobrando em pop-up, a escada sonora, o aparo com anel de aviso, a Feira, as 5 Etapas e o
-  Guardião, as Lanternas e o desbloqueio do Bento.
+  Guardião, as Lanternas e o desbloqueio do Corvin.
 - Um simulador de runs para balancear os Limiares.

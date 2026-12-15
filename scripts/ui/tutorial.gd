@@ -1,7 +1,7 @@
 class_name Tutorial
 extends Control
-## A Mira ensina o jogo na primeira jornada: o retrato dela (um Boneco 3D renderizado pequeno, que acena e
-## respira), um balão de pergaminho com uma frase curta e uma seta dourada pulando em cima do que importa.
+## A Mira ensina o jogo na primeira jornada: o retrato dela em pixel art (tools/pixel/retratos.lua, pisca),
+## um balão de pergaminho com uma frase curta e uma seta dourada pulando em cima do que importa.
 ## Cada passo aparece uma vez. "Pular" desliga o resto; nas Opções dá para rever. No teste automático, nada.
 
 signal entendeu
@@ -29,8 +29,9 @@ var _ativo := ""
 var _painel: Control
 var _texto: Label
 var _seta: Seta
-var _retrato: SubViewport
-var _mira: Boneco
+var _retrato: TextureRect
+var _atlas: AtlasTexture
+var _t := 0.0
 
 
 func _init() -> void:
@@ -63,8 +64,6 @@ func mostrar(passo: String) -> void:
 	visible = true
 	_painel.scale = Vector2(0.6, 0.6)
 	_painel.create_tween().tween_property(_painel, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if _mira:
-		_mira.acao("acena")
 	Som.efeito("ui_passa", -2.0, 0.9)
 	if passo == "feira":
 		Jogo.preferencia("tutorial_visto", true)
@@ -102,25 +101,20 @@ func _montar() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
 	_painel.add_child(h)
-	# o retrato: a Mira em 3D, pequena, ampliada 3x sem borrar
+	# o retrato da Mira, em pixel art, ampliado 3x (pisca de vez em quando)
 	var moldura := PanelContainer.new()
 	moldura.add_theme_stylebox_override("panel", Estilo.moldura(Estilo.UI_NOITE, true, 6))
 	h.add_child(moldura)
-	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(144, 180)
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	moldura.add_child(tr)
-	_retrato = SubViewport.new()
-	_retrato.size = Vector2i(48, 60)
-	_retrato.own_world_3d = true
-	_retrato.transparent_bg = false
-	_retrato.msaa_3d = Viewport.MSAA_DISABLED
-	_retrato.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
-	add_child(_retrato)
-	_montar_retrato()
-	tr.texture = _retrato.get_texture()
+	_atlas = AtlasTexture.new()
+	_atlas.atlas = load("res://assets/sprites/retrato_mira_sheet.png")
+	_atlas.region = Rect2(0, 0, 48, 48)
+	_retrato = TextureRect.new()
+	_retrato.texture = _atlas
+	_retrato.custom_minimum_size = Vector2(144, 144)
+	_retrato.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_retrato.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_retrato.stretch_mode = TextureRect.STRETCH_SCALE
+	moldura.add_child(_retrato)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -143,34 +137,12 @@ func _montar() -> void:
 	add_child(_seta)
 
 
-func _montar_retrato() -> void:
-	var raiz := Node3D.new()
-	_retrato.add_child(raiz)
-	var we := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#16222a")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#7d93a3")
-	env.ambient_light_energy = 0.6
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	we.environment = env
-	raiz.add_child(we)
-	var sol := DirectionalLight3D.new()
-	sol.light_color = Color("#ffd2a0")
-	sol.light_energy = 1.2
-	raiz.add_child(sol)
-	sol.basis = Basis.looking_at(Vector3(-0.5, -0.4, -1.0).normalized(), Vector3.UP)
-	_mira = Boneco.criar("mira")
-	raiz.add_child(_mira)
-	_mira.olhar_para(Vector3(0.35, 0, 1), true)
-	var cam := Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 0.62
-	cam.position = Vector3(0, 0.74, 3.0)
-	raiz.add_child(cam)
-	cam.look_at(Vector3(0, 0.74, 0), Vector3.UP)
-	cam.current = true
+func _process(delta: float) -> void:
+	if not visible or _atlas == null:
+		return
+	_t += delta
+	var q := 1 if fmod(_t, 2.8) > 2.65 else 0
+	_atlas.region = Rect2(q * 48, 0, 48, 48)
 
 
 ## A seta dourada que pula em cima do que a Mira está mostrando.

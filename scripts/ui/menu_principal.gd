@@ -1,13 +1,14 @@
 extends Control
-## A tela de início: o Vale das Lanternas em 3D (Vale), o logo animado feito no Aseprite (a estrada que
-## nasce do A de ROAD), o menu em molduras de pergaminho com ouro gasto (JOGAR, CONTINUAR, OPÇÕES, SAIR),
+## A tela de início: o Vale das Lanternas em 3D (Vale), o logo animado feito no Aseprite (letras de pixel
+## no ouro das lanternas; o O de ROAD é uma lanterna acesa), o menu em molduras de pergaminho com ouro gasto (JOGAR, CONTINUAR, OPÇÕES, SAIR),
 ## cartas de tarô flutuando dos lados e a moldura de madeira do diorama nos cantos de baixo.
-## JOGAR começa com a Mira (ou deixa escolher o Bento, quando liberado); CONTINUAR volta para a jornada
+## JOGAR começa com a Mira (ou deixa escolher o Corvin, quando liberado); CONTINUAR volta para a jornada
 ## salva no começo da última Etapa; OPÇÕES: volume, tela cheia, prévia da Luz e o tutorial da Mira.
 
 const LOGO := preload("res://assets/ui/logo_sheet.png")
-const LOGO_QUADROS := 16
-const LOGO_MS := 80.0
+const LOGO_QUADROS := 8
+const LOGO_MS := 100.0
+const LOGO_ESCALA := 6.0 ## o pixel do logo vale 2 pixels da interface
 
 var vale: Vale
 var _logo: TextureRect
@@ -88,14 +89,14 @@ func _montar_logo() -> void:
 	_logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_logo.stretch_mode = TextureRect.STRETCH_SCALE
-	var tam := Vector2(_largura_logo(), LOGO.get_height()) * 3.0
+	var tam := Vector2(_largura_logo(), LOGO.get_height()) * LOGO_ESCALA
 	_logo.size = tam
-	_logo.position = Vector2((1920.0 - tam.x) * 0.5, 34)
+	_logo.position = Vector2((1920.0 - tam.x) * 0.5, 96)
 	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_logo)
 	var sub := Estilo.rotulo_sombra("Cartas que viram caminho", Estilo.F_NORMAL, Estilo.PERGAMINHO, false)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.position = Vector2(0, 34 + tam.y - 36)
+	sub.position = Vector2(0, 96 + tam.y + 6)
 	sub.size = Vector2(1920, 40)
 	add_child(sub)
 
@@ -177,7 +178,7 @@ func _montar_cartas() -> void:
 
 
 func _jogar() -> void:
-	if not Jogo.guia_liberada("bento"):
+	if not Jogo.guia_liberada("corvin"):
 		_comecar("mira")
 		return
 	_abrir_painel("ESCOLHA O GUIA")
@@ -186,13 +187,13 @@ func _jogar() -> void:
 	mira.pressed.connect(_comecar.bind("mira"))
 	v.add_child(mira)
 	v.add_child(Estilo.rotulo(Cartas.GUIAS["mira"]["texto"], Estilo.F_PEQUENA, Estilo.TINTA_SUAVE))
-	var bento := Estilo.botao("BENTO OURO-FINO, O MERCADOR", Estilo.F_NORMAL, Estilo.BRILHO_CLARO)
-	bento.pressed.connect(_comecar.bind("bento"))
-	v.add_child(bento)
-	v.add_child(Estilo.rotulo(Cartas.GUIAS["bento"]["texto"], Estilo.F_PEQUENA, Estilo.TINTA_SUAVE))
-	var salvia := Estilo.botao("SÁLVIA, A DRUIDA (NO JOGO COMPLETO)", Estilo.F_PEQUENA)
-	salvia.disabled = true
-	v.add_child(salvia)
+	var corvin := Estilo.botao("CORVIN, O MERCADOR", Estilo.F_NORMAL, Estilo.BRILHO_CLARO)
+	corvin.pressed.connect(_comecar.bind("corvin"))
+	v.add_child(corvin)
+	v.add_child(Estilo.rotulo(Cartas.GUIAS["corvin"]["texto"], Estilo.F_PEQUENA, Estilo.TINTA_SUAVE))
+	var morwen := Estilo.botao("MORWEN, A DRUIDA (NO JOGO COMPLETO)", Estilo.F_PEQUENA)
+	morwen.disabled = true
+	v.add_child(morwen)
 	_voltar(v)
 
 

@@ -42,6 +42,14 @@ var _modo_redesenho := false
 var _previa := {}
 
 
+
+## O HUD e a comitiva da caravana acompanham a jornada.
+func _atualizar_tela() -> void:
+	hud.atualizar(run)
+	if tabuleiro and tabuleiro.caravana:
+		tabuleiro.caravana.comitiva(run)
+
+
 func _ready() -> void:
 	# a raiz não pode segurar o mouse: o clique no tabuleiro tem que chegar ao _unhandled_input
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -84,7 +92,7 @@ func _ready() -> void:
 	tabuleiro.mostrar_tudo(run.estrada)
 	tabuleiro.camera.deslocamento = Vector2(0.0, -0.5)
 	tabuleiro.camera.assentar()
-	hud.atualizar(run)
+	_atualizar_tela()
 	hud.limpar_placar()
 	hud.modo_tracar(false)
 	await arte.preparar(Cartas.CARTAS.keys())
@@ -168,7 +176,7 @@ func _etapa() -> Dictionary:
 	hud.pode_desfazer(false)
 	tabuleiro.secar_tudo()
 	hud.limpar_placar()
-	hud.atualizar(run)
+	_atualizar_tela()
 	hud.modo_tracar(true)
 	mao.esconder(false)
 	mao.baralho(run.baralho.size())
@@ -410,7 +418,7 @@ func _clique_casa(i: int) -> void:
 			Som.efeito("carta_voa")
 			hud.dica("%s voltou para a mão." % c.nome())
 			mao.mostrar(run.mao)
-			hud.atualizar(run)
+			_atualizar_tela()
 			_atualizar_previa()
 		_limpar_escolha()
 		return
@@ -452,7 +460,7 @@ func _jogar(cv: CartaVisual, i: int) -> void:
 	_limpar_escolha()
 	mao.mostrar(run.mao)
 	mao.baralho(run.baralho.size())
-	hud.atualizar(run)
+	_atualizar_tela()
 	Som.efeito("carta_voa")
 	await _voar_ate_a_casa(cv, i)
 	tabuleiro.mostrar(i, run.estrada[i])
@@ -525,7 +533,7 @@ func _lancar(cv: CartaVisual, alvos: Array) -> void:
 	tabuleiro.mostrar_tudo(run.estrada)
 	_efeito_do_feitico(c.id, alvos)
 	hud.faixa(c.nome().to_upper(), Cartas.cor(c.id).lightened(0.5), 0.6, Estilo.F_GRANDE, r["texto"])
-	hud.atualizar(run)
+	_atualizar_tela()
 	_estado = "tracar"
 	_atualizar_previa()
 	_dica_padrao()
@@ -577,7 +585,7 @@ func _redesenhar(cv: CartaVisual) -> void:
 	Som.efeito("carta_voa")
 	mao.mostrar(run.mao)
 	mao.baralho(run.baralho.size())
-	hud.atualizar(run)
+	_atualizar_tela()
 	_atualizar_previa()
 	hud.dica("Trocou %s por %s." % [cv.carta.nome(), nova.nome() if nova else "nada"])
 
@@ -616,7 +624,7 @@ func _desfazer() -> void:
 	tabuleiro.mostrar_tudo(run.estrada)
 	mao.mostrar(run.mao)
 	mao.baralho(run.baralho.size())
-	hud.atualizar(run)
+	_atualizar_tela()
 	hud.pode_desfazer(not _desfazer_pilha.is_empty())
 	Som.efeito("carta_voa")
 	_atualizar_previa()
@@ -878,7 +886,7 @@ func _mostrar_disparo(ev: Dictionary) -> void:
 		Som.efeito("moeda")
 	hud.placar(ev["B"], ev["F"], qual)
 	hud.luz(float(ev["B"]) * float(ev["F"]))
-	hud.atualizar(run)
+	_atualizar_tela()
 	tabuleiro.fogueira.definir_fervor(ev["F"])
 
 
@@ -912,7 +920,7 @@ func _mostrar_bonus(ev: Dictionary) -> void:
 	hud.pipoca(texto, pos, Estilo.FERVOR_CLARO if m > 1.0 else Estilo.BRILHO_CLARO, Estilo.F_MEDIA)
 	hud.placar(ev["B"], ev["F"], "fervor")
 	hud.luz(float(ev["B"]) * float(ev["F"]))
-	hud.atualizar(run)
+	_atualizar_tela()
 	tabuleiro.fogueira.definir_fervor(ev["F"])
 
 
@@ -963,7 +971,7 @@ func _mostrar_resultado(r: Dictionary) -> void:
 		if dev >= 0:
 			Som.efeito("devora")
 			tabuleiro.mostrar(dev, run.estrada[dev])
-	hud.atualizar(run)
+	_atualizar_tela()
 	await get_tree().create_timer(1.4).timeout
 
 
@@ -1069,7 +1077,7 @@ func _evento(id: String) -> void:
 		_mercador = true
 	else:
 		hud.faixa(d["nome"].to_upper(), Estilo.PAPEL, 0.8, Estilo.F_GRANDE, run.aplicar_evento(id, escolha[0]))
-	hud.atualizar(run)
+	_atualizar_tela()
 
 
 func _feira() -> void:
@@ -1092,7 +1100,7 @@ func _feira() -> void:
 	await f.terminou
 	await f.fechar()
 	f.queue_free()
-	hud.atualizar(run)
+	_atualizar_tela()
 	mao.baralho(run.baralho.size())
 
 

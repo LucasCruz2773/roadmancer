@@ -407,7 +407,7 @@ func _efeito(i: int, id: String, motivo: String) -> Dictionary:
 			ef["fervor"] += float(mini(5, _na_estrada_quantas("trigo")))
 		"mercado":
 			ef["ouro"] += 2
-			if run.guia == "bento":
+			if run.guia == "corvin":
 				ef["fervor"] += 1.0
 		"templo":
 			if i + 1 < CASAS:

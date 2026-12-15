@@ -227,7 +227,7 @@ func _comprar_carta(k: int) -> void:
 		Som.efeito("carta_voa")
 		_falar("carta")
 		if _barraca:
-			_barraca.mercador.acao("comemora")
+			_barraca.mercador.tocar("comemora", false, "parado")
 		# a carta sai do varal e voa para o baralho
 		cv.set_meta("saindo", true)
 		_ofertas.remove_at(k)
@@ -261,7 +261,7 @@ func _comprar_amuleto(k: int, de: Vector2) -> void:
 		Som.efeito("coro", -6.0)
 		_falar("amuleto")
 		if _barraca:
-			_barraca.mercador.acao("comemora")
+			_barraca.mercador.tocar("comemora", false, "parado")
 		var brilho := Estilo.icone("brilho", 64)
 		add_child(brilho)
 		brilho.position = de - Vector2(32, 32)
@@ -279,7 +279,7 @@ func _trocar() -> void:
 		Som.efeito("carta_voa")
 		_falar("trocar")
 		if _barraca:
-			_barraca.mercador.acao("acena")
+			_barraca.mercador.tocar("acena", false, "parado")
 		for cv in _ofertas:
 			cv.set_meta("saindo", true)
 			var t := cv.create_tween().set_parallel(true)
@@ -297,7 +297,7 @@ func _trocar() -> void:
 func _seguir() -> void:
 	_falar("seguir")
 	if _barraca:
-		_barraca.mercador.acao("acena")
+		_barraca.mercador.tocar("acena", false, "parado")
 	await get_tree().create_timer(0.5).timeout
 	terminou.emit()
 

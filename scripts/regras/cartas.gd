@@ -242,11 +242,11 @@ const GUIAS := {
 	"mira": {"nome": "Mira, a Cartógrafa", "estilo": "equilibrada",
 		"texto": "Casas vazias dão +2 Brilho em vez de +1. Uma vez por Etapa, devolve uma carta da estrada para a mão.",
 		"baralho": {"floresta": 4, "trigo": 3, "vila": 2, "rio": 1, "lobos": 1, "atalho": 1}},
-	"bento": {"nome": "Bento Ouro-Fino, o Mercador", "estilo": "economia",
+	"corvin": {"nome": "Corvin, o Mercador", "estilo": "economia",
 		"texto": "Mercados dão +1 Fervor extra. Juros: no fim de cada Etapa, +1 Ouro a cada 5 guardados, até +5.",
 		"baralho": {"mercado": 3, "trigo": 2, "floresta": 2, "vila": 2, "taverna": 1, "goblins": 1, "fonte": 1},
 		"desbloqueio": "Vencer a Etapa 1 com Mira"},
-	"salvia": {"nome": "Sálvia, a Druida", "estilo": "Terrenos que crescem", "texto": "No jogo completo.",
+	"morwen": {"nome": "Morwen, a Druida", "estilo": "Terrenos que crescem", "texto": "No jogo completo.",
 		"baralho": {}, "desbloqueio": "Completar Bosque Antigo 5 vezes", "bloqueada": true},
 }
 

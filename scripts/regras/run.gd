@@ -351,7 +351,7 @@ func encerrar_etapa(luz: int, contribuicao: Array[float]) -> Dictionary:
 			estrada[alvo].devorada = true
 			r["devorada"] = alvo
 	ouro += int(r["ouro_base"]) + int(r["ouro_excedente"])
-	if guia == "bento":
+	if guia == "corvin":
 		r["juros"] = mini(5, ouro / 5)
 		ouro += int(r["juros"])
 	# a mão volta para o baralho; o que valia só nesta Etapa acaba
@@ -704,6 +704,10 @@ func para_dict() -> Dictionary:
 	return d
 
 
+## Os guias mudaram de nome (Bento virou Corvin, Sálvia virou Morwen): jornadas salvas antes ainda abrem.
+const GUIAS_ANTIGAS := {"bento": "corvin", "salvia": "morwen"}
+
+
 static func de_dict(d: Dictionary, p_desbloqueios := {}) -> Run:
 	var r := Run.new()
 	for campo in _CAMPOS:
@@ -716,6 +720,7 @@ static func de_dict(d: Dictionary, p_desbloqueios := {}) -> Run:
 	r.recorde_luz = d.get("recorde_luz", 0)
 	r.ultima_contribuicao.assign(d.get("ultima_contribuicao", []))
 	r.desbloqueios = p_desbloqueios
+	r.guia = String(GUIAS_ANTIGAS.get(r.guia, r.guia)) # jornadas salvas antes dos nomes novos
 	for cd: Dictionary in d.get("estrada", []):
 		r.estrada.append(Casa.de_dict(cd))
 	for cd: Dictionary in d.get("mao", []):

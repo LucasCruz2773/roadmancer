@@ -3,12 +3,12 @@
 -- carregamento, para a troca entre as duas não piscar)
 local raiz = app.params["raiz"]
 local folha = Image{ fromFile = app.fs.joinPath(raiz, "assets/ui/logo_sheet.png") }
-local w = folha.width // 16
+local w = folha.width // 8
 local h = folha.height
 local quadro = Image(folha, Rectangle(0, 0, w, h))
-quadro:resize(w * 3, h * 3)
+quadro:resize(w * 6, h * 6)
 local tela = Image(1920, 1080, ColorMode.RGB)
 tela:clear(Color{ r = 10, g = 17, b = 22, a = 255 })
-tela:drawImage(quadro, Point((1920 - w * 3) // 2, 230))
+tela:drawImage(quadro, Point((1920 - w * 6) // 2, 300))
 tela:saveAs(app.fs.joinPath(raiz, "assets/ui/splash.png"))
 print("ok splash")

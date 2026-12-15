@@ -137,18 +137,17 @@ func _beira_da_estrada() -> void:
 
 
 func _caravana() -> void:
-	# parada na beira da estrada, perto do acampamento, de lado para quem olha
+	# parada na beira da estrada, perto do acampamento; os sprites com o dobro do pixel do render
 	caravana = Caravana.new()
+	caravana.seguir_rastro = false
+	caravana.escala_sprites = 1.25
 	caravana.position = Vector3(3.3, 0, -1.6)
 	add_child(caravana)
 	var frente := Vector3(-0.35, 0, 1.0).normalized()
-	caravana.carroca.scale = Vector3.ONE * 2.0
-	caravana.cavalo.scale = Vector3.ONE * 1.7
-	caravana.escolta.scale = Vector3.ONE * 1.7
+	caravana.carroca.scale = Vector3.ONE * 2.3
 	caravana._orientar(frente, true)
-	caravana.cavalo.position = frente * 1.75
-	caravana.escolta.position = Vector3(-1.1, 0, -0.2)
-	caravana.escolta.olhar_para(Vector3(-0.5, 0, 1.0), true)
+	caravana.cavalo.position = frente * 1.45
+	caravana.escolta.position = Vector3(-1.3, 0, -0.1)
 
 
 func _feira() -> void:

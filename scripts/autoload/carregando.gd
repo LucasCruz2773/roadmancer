@@ -7,7 +7,9 @@ extends CanvasLayer
 ## No teste automático, não aparece.
 
 const LOGO := preload("res://assets/ui/logo_sheet.png")
-const LOGO_QUADROS := 16
+const LOGO_QUADROS := 8
+const LOGO_ESCALA := 6.0
+const LOGO_Y := 300.0
 const DICAS := [
 	"Arraste a carta da mão até uma casa da estrada.",
 	"Brilho × Fervor = Luz. Passe do Limiar e a Bruma recua.",
@@ -141,10 +143,10 @@ class Tela extends Control:
 			draw_rect(Rect2(0, y, tam.x, 60), Color(0.45, 0.55, 0.6, 0.025))
 		# o logo animado
 		var w := float(LOGO.get_width()) / LOGO_QUADROS
-		var q := int(_t * 12.5) % LOGO_QUADROS
+		var q := int(_t * 10.0) % LOGO_QUADROS
 		_atlas.region = Rect2(q * w, 0, w, LOGO.get_height())
-		var lt := Vector2(w, LOGO.get_height()) * 3.0
-		draw_texture_rect(_atlas, Rect2(Vector2((tam.x - lt.x) * 0.5, 230), lt), false)
+		var lt := Vector2(w, LOGO.get_height()) * LOGO_ESCALA
+		draw_texture_rect(_atlas, Rect2(Vector2(floorf((tam.x - lt.x) * 0.5), LOGO_Y), lt), false)
 		# a estrada (barra de progresso): escura e enevoada adiante, quente onde a lanterna já passou
 		var x0 := 420.0
 		var x1 := 1500.0

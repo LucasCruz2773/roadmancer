@@ -4,7 +4,7 @@ extends Node
 ## menu: a run é guardada no começo de cada Etapa e apagada quando a jornada acaba).
 ## O progresso e as opções ficam em user://progresso.cfg; a jornada, em user://jornada.sav.
 ##
-## Desbloqueios da demo (docs/GDD.md, "Desbloqueios da demo"): o que a Feira pode oferecer e o Bento.
+## Desbloqueios da demo (docs/GDD.md, "Desbloqueios da demo"): o que a Feira pode oferecer e o Corvin.
 
 const CENA_MENU := "res://scenes/menu_principal.tscn"
 const CENA_PARTIDA := "res://scenes/partida.tscn"
@@ -13,7 +13,7 @@ const ARQUIVO_JORNADA := "user://jornada.sav"
 
 var run: Run
 var progresso := {
-	"bento": false, ## vencer a Etapa 1 com a Mira
+	"corvin": false, ## vencer a Etapa 1 com a Mira
 	"arena_templo_moinho": false, ## vencer a Etapa 3 pela primeira vez
 	"dragao": false, ## vencer 15 Covis no total
 	"po_pacto": false, ## completar 3 Constelações diferentes
@@ -110,8 +110,8 @@ func desbloqueios() -> Dictionary:
 func guia_liberada(guia: String) -> bool:
 	if guia == "mira":
 		return true
-	if guia == "bento":
-		return bool(progresso["bento"])
+	if guia == "corvin":
+		return bool(progresso["corvin"])
 	return false
 
 
@@ -125,9 +125,9 @@ func registrar_etapa(r: Run, resumo: Dictionary) -> Array[String]:
 		vistas[chave] = maxi(int(vistas.get(chave, 0)), int(r.constelacoes_feitas[chave]))
 	progresso["bosques"] = maxi(int(progresso["bosques"]), int(r.constelacoes_feitas.get("bosque", 0)))
 	if resumo["venceu"]:
-		if resumo["etapa"] == 1 and r.guia == "mira" and not progresso["bento"]:
-			progresso["bento"] = true
-			novos.append("Bento Ouro-Fino, o Mercador")
+		if resumo["etapa"] == 1 and r.guia == "mira" and not progresso["corvin"]:
+			progresso["corvin"] = true
+			novos.append("Corvin, o Mercador")
 		if resumo["etapa"] >= 3 and not progresso["arena_templo_moinho"]:
 			progresso["arena_templo_moinho"] = true
 			novos.append("Arena, Templo e Moinho na Feira")
@@ -169,5 +169,8 @@ func carregar() -> void:
 		return
 	for k in progresso:
 		progresso[k] = cfg.get_value("progresso", k, progresso[k])
+	# o Bento virou Corvin: quem já tinha liberado continua com ele liberado
+	if bool(cfg.get_value("progresso", "bento", false)):
+		progresso["corvin"] = true
 	for k in preferencias:
 		preferencias[k] = cfg.get_value("preferencias", k, preferencias[k])
