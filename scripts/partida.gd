@@ -9,7 +9,7 @@ extends Control
 ## Teste visual automático (joga uma Etapa e meia, tira prints e fecha):
 ##   Godot --path . --audio-driver Dummy res://scenes/partida.tscn -- --captura=<pasta>
 
-const SHRINKS := [2, 3, 4] ## zoom: o tamanho do pixel do mundo (o SubViewport muda; a escala não)
+const PIXEL := 3 ## o mundo renderiza em 640x360 e cada pixel vira 3x3 na tela
 const PASSO_INICIAL := 0.18 ## GDD: a casa dispara em 0,18 s, acelerando 8% por disparo até 0,06 s
 const PASSO_MINIMO := 0.06
 
@@ -19,9 +19,10 @@ var hud: HUD
 var mao: Mao
 var aparo: Aparo
 var arte: ArteCartas
+var tutorial: Tutorial
 var _container: SubViewportContainer
 var _vp: SubViewport
-var _zoom := 1
+var _zoom := 1 ## índice em CameraDiorama.DISTANCIAS (0 = perto)
 var _velocidade := 1.0
 var _pulando := false
 var _estado := ""
@@ -36,9 +37,20 @@ var _mercador := false
 var _painel: Control
 var _continuar := false
 var _pasta := ""
+var _desfazer_pilha: Array = [] ## fotos da run antes de cada carta posta (Desfazer)
+var _modo_redesenho := false
+var _previa := {}
+
+
+
+## O HUD acompanha a jornada.
+func _atualizar_tela() -> void:
+	hud.atualizar(run)
 
 
 func _ready() -> void:
+	# a raiz não pode segurar o mouse: o clique no tabuleiro tem que chegar ao _unhandled_input
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_montar_visao()
 	arte = ArteCartas.new()
 	arte.name = "ArteCartas"
@@ -54,10 +66,17 @@ func _ready() -> void:
 	aparo.tabuleiro = tabuleiro
 	aparo.hud = hud
 	add_child(aparo)
+	tutorial = Tutorial.new()
+	tutorial.name = "Tutorial"
+	add_child(tutorial)
 	hud.partir.connect(_pedir_partida)
 	hud.pular.connect(func() -> void: _pulando = true)
 	hud.velocidade_mudou.connect(func(v: float) -> void: _velocidade = v)
 	hud.habilidade.connect(_usar_habilidade)
+	hud.desfazer.connect(_desfazer)
+	hud.redesenhar.connect(_pedir_redesenho)
+	mao.arrastou.connect(_arrastou_carta)
+	mao.soltou.connect(_soltou_carta)
 	mao.escolheu.connect(_escolher_carta)
 	mao.redesenhar.connect(_redesenhar)
 	mao.passou.connect(_passou_carta)
@@ -70,13 +89,17 @@ func _ready() -> void:
 	aparo.fator_janela = 1.3 if run.tem_amuleto("broquel") else 1.0
 	tabuleiro.mostrar_tudo(run.estrada)
 	tabuleiro.camera.deslocamento = Vector2(0.0, -0.5)
-	hud.atualizar(run)
+	tabuleiro.camera.assentar()
+	_atualizar_tela()
 	hud.limpar_placar()
 	hud.modo_tracar(false)
-	Som.ambiente("bruma")
 	await arte.preparar(Cartas.CARTAS.keys())
+	Carregando.pronto()
 	if _pasta != "":
-		_teste_automatico()
+		if Entrada.argumento("--teste-mouse") != "" or "--teste-mouse" in OS.get_cmdline_user_args():
+			_teste_mouse()
+		else:
+			_teste_automatico()
 	_jornada()
 
 
@@ -85,7 +108,7 @@ func _montar_visao() -> void:
 	_container.name = "VisaoJogo"
 	_container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_container.stretch = true
-	_container.stretch_shrink = SHRINKS[_zoom]
+	_container.stretch_shrink = PIXEL
 	_container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_container)
@@ -138,16 +161,29 @@ func _jornada() -> void:
 
 
 func _etapa() -> Dictionary:
+	Jogo.salvar_jornada()
+	var nova := run.etapa == 1 and run.estrada.all(func(c: Casa) -> bool: return c.vazia())
+	if nova:
+		await _abertura_do_baralho()
 	run.comecar_etapa()
 	if _pasta != "":
 		_mao_de_teste()
 	_estado = "tracar"
 	_partir = false
+	_desfazer_pilha.clear()
+	hud.pode_desfazer(false)
+	tabuleiro.secar_tudo()
 	hud.limpar_placar()
-	hud.atualizar(run)
+	_atualizar_tela()
 	hud.modo_tracar(true)
 	mao.esconder(false)
+	mao.baralho(run.baralho.size())
 	mao.mostrar(run.mao)
+	_atualizar_previa()
+	if run.etapa == 1 and tutorial.ligado():
+		await get_tree().create_timer(0.6).timeout
+		await tutorial.esperar("boas_vindas")
+		tutorial.mostrar("arrastar")
 	tabuleiro.fogueira.definir_fervor(1.0)
 	var titulo := "O GUARDIÃO" if run.eh_guardiao() else "ETAPA %d" % run.etapa
 	var sub := ("O Espantalho Faminto: salte o Golpe Dourado" if run.eh_guardiao() else
@@ -167,15 +203,18 @@ func _etapa() -> Dictionary:
 
 
 func _dica_padrao() -> void:
-	if run.jogadas <= 0:
-		hud.dica("A estrada está pronta. PARTIR (Enter) começa a Procissão.")
+	if _modo_redesenho:
+		hud.dica("Escolha a carta da mão que vai trocar.")
+	elif run.jogadas <= 0:
+		hud.dica("Estrada pronta! Aperte PARTIR.")
 	else:
-		hud.dica("Escolha uma carta e clique numa casa da estrada. Botão direito na carta: redesenhar.")
+		hud.dica("Arraste uma carta até a estrada.")
 
 
 func _pedir_partida() -> void:
 	if _estado == "tracar":
 		_partir = true
+		tutorial.fechar()
 
 
 # ======================================================================
@@ -193,6 +232,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_mudar_zoom(-1)
 	elif event.is_action_pressed("velocidade"):
 		hud.proxima_velocidade()
+	elif event.is_action_pressed("desfazer") and _estado == "tracar":
+		_desfazer()
 	elif event.is_action_pressed("pular") and _estado == "procissao":
 		_pulando = true
 	if _estado != "tracar":
@@ -213,9 +254,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_limpar_escolha()
 
 
+## Zoom: a câmera chega mais perto ou se afasta (o pixel do render fica do mesmo tamanho).
 func _mudar_zoom(d: int) -> void:
-	_zoom = clampi(_zoom + d, 0, SHRINKS.size() - 1)
-	_container.stretch_shrink = SHRINKS[_zoom]
+	_zoom = clampi(_zoom - d, 0, CameraDiorama.DISTANCIAS.size() - 1)
+	tabuleiro.camera.aproximar(_zoom)
 
 
 func _mouse_no_tabuleiro(pos: Vector2) -> void:
@@ -235,14 +277,17 @@ func _mouse_no_tabuleiro(pos: Vector2) -> void:
 
 func _descricao_casa(i: int) -> String:
 	var c := run.estrada[i]
-	var t := "Casa %d — " % (i + 1)
+	var t := "Casa %d · " % (i + 1)
 	if c.devorada:
-		return t + "engolida pela Bruma (não dispara; Desbravar limpa)"
+		return t + "engolida pela Bruma (não dispara)"
 	if c.cinzas:
 		return t + "Cinzas (queimada pelo Dragão)"
+	var rende := ""
+	var contrib: Array = _previa.get("contribuicao", [])
+	if i < contrib.size() and float(contrib[i]) > 0.0:
+		rende = " · rende ≈ %s de Luz" % Cartas.numero(float(contrib[i]))
 	if c.vazia():
-		return t + "Trilha vazia: +%d Brilho" % (2 if run.guia == "mira" else 1)
-	var d := Cartas.dados(c.id())
+		return t + "trilha vazia: +%d Brilho%s" % [2 if run.guia == "mira" else 1, rende]
 	var extra := ""
 	if c.id() == "trigo":
 		extra = " (colhido %d vezes)" % c.colheitas
@@ -252,15 +297,13 @@ func _descricao_casa(i: int) -> String:
 		extra = " (Força %d)" % (2 + c.voltas)
 	if c.edicao() != "":
 		extra += " · " + Cartas.EDICOES[c.edicao()]["nome"]
-	return t + "%s%s: %s" % [d["nome"], extra, d["regra"]]
+	return t + "%s%s%s" % [Cartas.nome(c.id()), extra, rende]
 
 
-func _passou_carta(cv: CartaVisual, dentro: bool) -> void:
+func _passou_carta(_cv: CartaVisual, _dentro: bool) -> void:
 	if _estado != "tracar":
 		return
-	if dentro:
-		hud.dica("%s — %s" % [Cartas.nome(cv.id), Cartas.dados(cv.id)["regra"]])
-	elif _carta:
+	if _carta:
 		_dica_da_carta(_carta)
 	else:
 		_dica_padrao()
@@ -269,7 +312,7 @@ func _passou_carta(cv: CartaVisual, dentro: bool) -> void:
 func _dica_da_carta(cv: CartaVisual) -> void:
 	var d := Cartas.dados(cv.id)
 	if Cartas.ocupa_casa(cv.id):
-		hud.dica("%s: clique numa casa da estrada para pôr (a carta que estiver lá volta para o baralho)." % d["nome"])
+		hud.dica("%s: solte (ou clique) numa casa da estrada." % d["nome"])
 	else:
 		var n: int = d.get("alvo", 0)
 		hud.dica("%s: %s" % [d["nome"], "clique de novo na carta para lançar." if n == 0 else
@@ -278,6 +321,10 @@ func _dica_da_carta(cv: CartaVisual) -> void:
 
 func _escolher_carta(cv: CartaVisual) -> void:
 	if _estado != "tracar":
+		return
+	if _modo_redesenho:
+		_modo_redesenho = false
+		_redesenhar(cv)
 		return
 	_habilidade = false
 	if _carta == cv:
@@ -301,6 +348,55 @@ func _escolher_carta(cv: CartaVisual) -> void:
 	_dica_da_carta(cv)
 
 
+## Arrastando uma carta da mão: as casas que servem acendem e a casa embaixo do mouse sobe.
+func _arrastou_carta(cv: CartaVisual, pos: Vector2) -> void:
+	if _estado != "tracar":
+		return
+	if _carta != cv:
+		_modo_redesenho = false
+		_escolher_carta(cv)
+	var i := tabuleiro.casa_em(pos / float(_container.stretch_shrink))
+	if i != _casa_mouse:
+		_casa_mouse = i
+		tabuleiro.realcar(i)
+		if i >= 0:
+			var erro := run.pode_por(cv.carta, i) if Cartas.ocupa_casa(cv.id) else ""
+			hud.dica(erro if erro != "" else _descricao_casa(i))
+
+
+## Soltou a carta: se caiu numa casa que serve, ela é jogada; se não, volta para a mão.
+func _soltou_carta(cv: CartaVisual, pos: Vector2) -> void:
+	var i := tabuleiro.casa_em(pos / float(_container.stretch_shrink)) if _estado == "tracar" else -1
+	tabuleiro.realcar(-1)
+	_casa_mouse = -1
+	if i < 0:
+		mao.devolver(cv)
+		_limpar_escolha()
+		return
+	if Cartas.ocupa_casa(cv.id):
+		var erro := run.pode_por(cv.carta, i)
+		if erro != "":
+			hud.dica(erro)
+			mao.devolver(cv)
+			return
+		_jogar(cv, i)
+		return
+	var precisa: int = int(Cartas.dados(cv.id).get("alvo", 0))
+	if precisa == 0:
+		_lancar(cv, [])
+	elif run.alvos_validos(cv.carta).has(i):
+		_alvos = [i]
+		if precisa <= 1:
+			_lancar(cv, _alvos.duplicate())
+		else:
+			mao.devolver(cv)
+			tabuleiro.pulsar(i, Color(0.55, 0.75, 1.0))
+			_dica_da_carta(cv)
+	else:
+		hud.dica("Essa casa não serve para %s." % cv.carta.nome())
+		mao.devolver(cv)
+
+
 func _limpar_escolha() -> void:
 	_carta = null
 	_alvos.clear()
@@ -314,12 +410,14 @@ func _limpar_escolha() -> void:
 func _clique_casa(i: int) -> void:
 	if _habilidade:
 		if run.pode_usar_habilidade(i):
+			_fotografar()
 			var c := run.habilidade_devolver(i)
 			tabuleiro.mostrar(i, run.estrada[i])
 			Som.efeito("carta_voa")
 			hud.dica("%s voltou para a mão." % c.nome())
 			mao.mostrar(run.mao)
-			hud.atualizar(run)
+			_atualizar_tela()
+			_atualizar_previa()
 		_limpar_escolha()
 		return
 	if _carta == null:
@@ -349,30 +447,57 @@ func _tela_da_casa(i: int) -> Vector2:
 
 
 ## A carta voa da mão, bate na casa e se desdobra (GDD: "Carta pop-up").
+## A carta voa da mão num arco, deita na casa e se desdobra em diorama (GDD: "Carta pop-up"); o terreno
+## reage do jeito da carta (folhas, respingos, rachadura...).
 func _jogar(cv: CartaVisual, i: int) -> void:
 	_estado = "animando"
 	var c := cv.carta
-	var voadora := CartaVisual.new().configurar(c.id, c)
-	voadora.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(voadora)
-	voadora.global_position = cv.global_position
-	voadora.rotation = cv.rotation
+	_fotografar()
+	mao.largar(cv)
 	run.por_na_casa(c, i)
 	_limpar_escolha()
 	mao.mostrar(run.mao)
-	hud.atualizar(run)
+	mao.baralho(run.baralho.size())
+	_atualizar_tela()
 	Som.efeito("carta_voa")
-	var destino := _tela_da_casa(i) - CartaVisual.TAM * 0.5
-	var t := voadora.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_property(voadora, "global_position", destino, 0.24)
-	t.tween_property(voadora, "scale", Vector2.ONE * 0.28, 0.24)
-	t.tween_property(voadora, "rotation", 0.35, 0.24)
-	await t.finished
-	voadora.queue_free()
+	await _voar_ate_a_casa(cv, i)
 	tabuleiro.mostrar(i, run.estrada[i])
+	tabuleiro.efeito_ao_por(i, c.id)
 	await tabuleiro.popup(i, ArteCartas.textura(c.id), Cartas.cor(c.id))
 	_estado = "tracar"
+	_atualizar_previa()
 	_dica_padrao()
+	if run.etapa == 1:
+		var postas := Run.JOGADAS - run.jogadas
+		tutorial.mostrar("partir" if run.jogadas <= 0 else ("selos" if postas <= 1 else "previa"))
+
+
+## O voo da carta: sobe num arco, vira de lado como se deitasse e encolhe até a casa.
+func _voar_ate_a_casa(cv: CartaVisual, i: int, sumir := false) -> void:
+	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cv.flutuar = false
+	cv.z_index = 70
+	cv.inclinacao = Vector2.ZERO
+	var s0 := cv.scale.x
+	var p_antigo := cv.pivot_offset
+	cv.pivot_offset = CartaVisual.TAM * 0.5
+	cv.position += p_antigo * (1.0 - s0) - cv.pivot_offset * (1.0 - s0)
+	var de := cv.position
+	var ate := _tela_da_casa(i) - CartaVisual.TAM * 0.5
+	var topo := de.lerp(ate, 0.5) + Vector2(0, -220)
+	var r0 := cv.rotation
+	var t := cv.create_tween()
+	t.tween_method(func(k: float) -> void:
+		var a := de.lerp(topo, k)
+		var b := topo.lerp(ate, k)
+		cv.position = a.lerp(b, k)
+		cv.rotation = lerpf(r0, 0.5, k)
+		var esc := lerpf(s0, 0.24, k * k)
+		cv.scale = Vector2(esc, esc * lerpf(1.0, 0.55, k * k))
+		if sumir:
+			cv.modulate.a = 1.0 - maxf(0.0, k - 0.6) / 0.4, 0.0, 1.0, 0.42).set_trans(Tween.TRANS_SINE)
+	await t.finished
+	cv.queue_free()
 
 
 func _lancar(cv: CartaVisual, alvos: Array) -> void:
@@ -380,35 +505,71 @@ func _lancar(cv: CartaVisual, alvos: Array) -> void:
 	if erro != "":
 		hud.dica(erro)
 		_alvos.clear()
+		mao.devolver(cv)
 		return
 	_estado = "animando"
 	var c := cv.carta
-	var voadora := CartaVisual.new().configurar(c.id, c)
-	voadora.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(voadora)
-	voadora.global_position = cv.global_position
+	_fotografar()
+	mao.largar(cv)
 	var r := run.lancar(c, alvos)
 	_limpar_escolha()
 	mao.mostrar(run.mao)
+	mao.baralho(run.baralho.size())
 	Som.efeito("carta_voa")
-	var destino := (_tela_da_casa(alvos[0]) if not alvos.is_empty() else Vector2(960, 420)) - CartaVisual.TAM * 0.5
-	var t := voadora.create_tween().set_parallel(true)
-	t.tween_property(voadora, "global_position", destino, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_property(voadora, "scale", Vector2.ONE * 0.2, 0.25)
-	t.tween_property(voadora, "modulate:a", 0.0, 0.25).set_delay(0.1)
-	await t.finished
-	voadora.queue_free()
+	if alvos.is_empty():
+		var t := cv.create_tween().set_parallel(true)
+		cv.pivot_offset = CartaVisual.TAM * 0.5
+		t.tween_property(cv, "position", Vector2(960, 420) - CartaVisual.TAM * 0.5, 0.3).set_trans(Tween.TRANS_QUAD)
+		t.tween_property(cv, "scale", Vector2.ONE * 1.1, 0.3)
+		t.chain().tween_property(cv, "modulate:a", 0.0, 0.2)
+		await t.finished
+		cv.queue_free()
+	else:
+		await _voar_ate_a_casa(cv, alvos[0], true)
 	Som.efeito("popup")
 	Som.nota(Cartas.Tipo.FEITICO, 6)
 	tabuleiro.mostrar_tudo(run.estrada)
+	_efeito_do_feitico(c.id, alvos)
+	hud.faixa(c.nome().to_upper(), Cartas.cor(c.id).lightened(0.5), 0.6, Estilo.F_GRANDE, r["texto"])
+	_atualizar_tela()
+	_estado = "tracar"
+	_atualizar_previa()
+	_dica_padrao()
+
+
+## O feitiço mexe no lugar: a chuva molha os campos, a queimada deixa brasa, o vento varre a névoa...
+func _efeito_do_feitico(id: String, alvos: Array) -> void:
 	for a in alvos:
 		tabuleiro.pulsar(a, Color(0.55, 0.75, 1.0), 0.4)
-	if c.id == "queimada" and not alvos.is_empty():
-		tabuleiro.fogueira.coluna_de_fogo()
-	hud.faixa(c.nome().to_upper(), Cartas.cor(c.id).lightened(0.5), 0.6, Estilo.F_GRANDE, r["texto"])
-	hud.atualizar(run)
-	_estado = "tracar"
-	_dica_padrao()
+	match id:
+		"chuva":
+			for i in 16:
+				if run.estrada[i].id() == "trigo":
+					tabuleiro.molhar(i)
+		"queimada":
+			for a in alvos:
+				tabuleiro.queimar(a)
+			tabuleiro.fogueira.coluna_de_fogo()
+		"desbravar":
+			for a in alvos:
+				tabuleiro.varrer_nevoa(a)
+		"douracao", "encanto", "po_estrela":
+			var cor: Color = CartaVisual.COR_EDICAO[String(Cartas.dados(id).get("edicao", "dourada"))]
+			for a in alvos:
+				tabuleiro.encantar(a, cor)
+		"eco":
+			for a in alvos:
+				tabuleiro.encantar(a, Color("#9fc8ff"))
+		"atalho":
+			for a in alvos:
+				Efeitos.poeira(tabuleiro, tabuleiro.posicao_da_peca(a))
+				Efeitos.vento(tabuleiro, tabuleiro.posicao_da_peca(a))
+		"recrutamento":
+			tabuleiro.caravana.comemorar()
+			Efeitos.faiscas(tabuleiro, tabuleiro.caravana.posicao_escolta(), Color("#cfe0ff"), 26)
+		"pacto":
+			tabuleiro.bruma_avanca(-1)
+			tabuleiro.camera.tremer(0.12)
 
 
 func _redesenhar(cv: CartaVisual) -> void:
@@ -417,11 +578,62 @@ func _redesenhar(cv: CartaVisual) -> void:
 		return
 	if _carta == cv:
 		_limpar_escolha()
+	_fotografar()
 	var nova := run.redesenhar(cv.carta)
 	Som.efeito("carta_voa")
 	mao.mostrar(run.mao)
-	hud.atualizar(run)
+	mao.baralho(run.baralho.size())
+	_atualizar_tela()
+	_atualizar_previa()
 	hud.dica("Trocou %s por %s." % [cv.carta.nome(), nova.nome() if nova else "nada"])
+
+
+## O botão de redesenhar: troca a carta escolhida, ou espera o clique na carta que vai trocar.
+func _pedir_redesenho() -> void:
+	if _estado != "tracar" or not run.pode_redesenhar():
+		return
+	if _carta:
+		_redesenhar(_carta)
+	else:
+		_modo_redesenho = true
+		_dica_padrao()
+
+
+## Guarda a run como está (antes de pôr uma carta, lançar um feitiço ou redesenhar), para o Desfazer.
+func _fotografar() -> void:
+	var edicoes := {}
+	for c in run.todas_as_cartas():
+		edicoes[c] = [c.edicao, c.melhorada]
+	_desfazer_pilha.append({"run": run.clonar(), "edicoes": edicoes})
+	hud.pode_desfazer(true)
+
+
+## Desfaz a última coisa feita na hora de traçar (a carta volta para a mão, a jogada volta).
+func _desfazer() -> void:
+	if _estado != "tracar" or _desfazer_pilha.is_empty():
+		return
+	var foto: Dictionary = _desfazer_pilha.pop_back()
+	run.restaurar(foto["run"])
+	var edicoes: Dictionary = foto["edicoes"]
+	for c in edicoes:
+		(c as CartaMao).edicao = edicoes[c][0]
+		(c as CartaMao).melhorada = edicoes[c][1]
+	_limpar_escolha()
+	tabuleiro.mostrar_tudo(run.estrada)
+	mao.mostrar(run.mao)
+	mao.baralho(run.baralho.size())
+	_atualizar_tela()
+	hud.pode_desfazer(not _desfazer_pilha.is_empty())
+	Som.efeito("carta_voa")
+	_atualizar_previa()
+	_dica_padrao()
+
+
+## A Luz prevista da estrada como está (a barra do Limiar mostra) e quanto cada casa rende (a dica da casa).
+func _atualizar_previa() -> void:
+	_previa = run.prever()
+	hud.previa(float(_previa["luz"]) if bool(Jogo.pref("previa")) else -1.0)
+	hud.estrada_pronta(run.jogadas <= 0)
 
 
 func _usar_habilidade() -> void:
@@ -434,7 +646,74 @@ func _usar_habilidade() -> void:
 		if not run.estrada[i].vazia():
 			com_carta.append(i)
 	tabuleiro.marcar_validas(com_carta, Estilo.VERDE)
-	hud.dica("Mira: clique numa carta da estrada para devolvê-la à mão (uma vez por Etapa).")
+	hud.dica("Mira: clique numa carta da estrada para devolvê-la à mão.")
+
+
+## O começo da jornada: as cartas do baralho aparecem uma a uma, se juntam num monte, são embaralhadas e
+## vão para o canto (o baralho). Depois a mão é comprada desse monte.
+func _abertura_do_baralho() -> void:
+	mao.esconder(true)
+	hud.modo_tracar(false)
+	hud.dica("")
+	var cartas := run.todas_as_cartas()
+	var vistas: Array[CartaVisual] = []
+	var n := cartas.size()
+	var por_linha := mini(n, 8)
+	var escala := 0.56
+	var passo := 196.0 * 0.82
+	for k in n:
+		var cv := CartaVisual.new().configurar(cartas[k].id, cartas[k])
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.pivot_offset = CartaVisual.TAM * 0.5
+		var linha := k / por_linha
+		var col := k % por_linha
+		var na_linha := mini(por_linha, n - linha * por_linha)
+		var x := 960.0 + (col - (na_linha - 1) * 0.5) * passo - CartaVisual.TAM.x * 0.5
+		var y := 250.0 + linha * 250.0 - CartaVisual.TAM.y * 0.5 + 90.0
+		cv.position = Vector2(x, y + 40)
+		cv.scale = Vector2.ONE * 0.1
+		cv.modulate.a = 0.0
+		add_child(cv)
+		vistas.append(cv)
+		var t := cv.create_tween().set_parallel(true)
+		t.tween_property(cv, "scale", Vector2.ONE * escala, 0.22).set_delay(k * 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(cv, "position:y", y, 0.22).set_delay(k * 0.07)
+		t.tween_property(cv, "modulate:a", 1.0, 0.12).set_delay(k * 0.07)
+		t.tween_callback(func() -> void: Som.efeito("ui_passa", 0.0, 1.0 + 0.04 * k)).set_delay(k * 0.07)
+	hud.faixa("O BARALHO DA JORNADA", Estilo.OURO, 1.1 + n * 0.07, Estilo.F_GRANDE, "%d cartas" % n)
+	await get_tree().create_timer(0.9 + n * 0.07).timeout
+	# viram, se juntam no meio e embaralham
+	for cv in vistas:
+		cv.virar(false, 0.2)
+	await get_tree().create_timer(0.22).timeout
+	var meio := Vector2(960, 470) - CartaVisual.TAM * 0.5
+	for k in vistas.size():
+		var cv := vistas[k]
+		var t := cv.create_tween().set_parallel(true)
+		t.tween_property(cv, "position", meio + Vector2(k * 1.5, -k * 1.5), 0.28).set_delay(k * 0.02).set_trans(Tween.TRANS_QUAD)
+		t.tween_property(cv, "rotation", 0.0, 0.28)
+	Som.efeito("carta_voa")
+	await get_tree().create_timer(0.45).timeout
+	for vez in 3:
+		for k in vistas.size():
+			var cv := vistas[k]
+			var lado := -1.0 if k % 2 == 0 else 1.0
+			var t := cv.create_tween()
+			t.tween_property(cv, "position:x", meio.x + lado * 70.0, 0.08).set_delay(k * 0.008)
+			t.tween_property(cv, "position:x", meio.x + k * 1.5, 0.08)
+		Som.efeito("carta_bate", -6.0)
+		await get_tree().create_timer(0.24).timeout
+	# o monte vai para o canto do baralho
+	var pilha := mao.posicao_da_pilha()
+	for k in vistas.size():
+		var cv := vistas[k]
+		cv.pivot_offset = Vector2.ZERO
+		var t := cv.create_tween().set_parallel(true)
+		t.tween_property(cv, "position", pilha, 0.32).set_delay(k * 0.025).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_property(cv, "scale", Vector2.ONE * Mao.ESCALA_PILHA, 0.32).set_delay(k * 0.025)
+		t.chain().tween_callback(cv.queue_free)
+	await get_tree().create_timer(0.4 + vistas.size() * 0.025).timeout
+	mao.esconder(false)
 
 
 # ======================================================================
@@ -460,6 +739,8 @@ func _procissao() -> int:
 			await _animar(p.passo())
 			while p.aguardando_combate:
 				_passo = PASSO_INICIAL
+				if String(p.combate.get("tipo", "")) == "covil":
+					await tutorial.esperar("covil")
 				var res: Array = await aparo.combate(p.combate)
 				await _animar(p.resolver_combate(res))
 		await _animar(p.fechar())
@@ -540,6 +821,8 @@ func _animar(eventos: Array) -> void:
 				await _espera(0.5)
 			"espantalho":
 				var i: int = ev["casa"]
+				if not ev["salvou"]:
+					await tabuleiro.bruma_avanca(i)
 				tabuleiro.mostrar(i, run.estrada[i])
 				hud.faixa("O TRIGO RESISTE!" if ev["salvou"] else "A BRUMA ENGOLIU O TRIGO",
 					Estilo.OURO if ev["salvou"] else Estilo.BRUMA, 0.7, Estilo.F_GRANDE)
@@ -603,7 +886,7 @@ func _mostrar_disparo(ev: Dictionary) -> void:
 		Som.efeito("moeda")
 	hud.placar(ev["B"], ev["F"], qual)
 	hud.luz(float(ev["B"]) * float(ev["F"]))
-	hud.atualizar(run)
+	_atualizar_tela()
 	tabuleiro.fogueira.definir_fervor(ev["F"])
 
 
@@ -637,7 +920,7 @@ func _mostrar_bonus(ev: Dictionary) -> void:
 	hud.pipoca(texto, pos, Estilo.FERVOR_CLARO if m > 1.0 else Estilo.BRILHO_CLARO, Estilo.F_MEDIA)
 	hud.placar(ev["B"], ev["F"], "fervor")
 	hud.luz(float(ev["B"]) * float(ev["F"]))
-	hud.atualizar(run)
+	_atualizar_tela()
 	tabuleiro.fogueira.definir_fervor(ev["F"])
 
 
@@ -680,15 +963,16 @@ func _mostrar_resultado(r: Dictionary) -> void:
 	else:
 		Som.efeito("lanterna_apaga")
 		var dev: int = r["devorada"]
-		tabuleiro.bruma_avanca(dev)
 		var sub := "Luz %s < Limiar %s · %s" % [Cartas.numero(r["luz"]), Cartas.numero(r["limiar"]),
 			"duas Lanternas se apagaram" if int(r["lanternas_perdidas"]) > 1 else "uma Lanterna se apagou"]
 		hud.faixa("A BRUMA AVANÇA", Estilo.BRUMA, 1.2, Estilo.F_ENORME, sub)
-		await get_tree().create_timer(0.5).timeout
 		if dev >= 0:
 			Som.efeito("devora")
+		# a onda de névoa vem da borda e, se engolir uma casa, o terreno dela se desfaz antes do domo
+		await tabuleiro.bruma_avanca(dev)
+		if dev >= 0:
 			tabuleiro.mostrar(dev, run.estrada[dev])
-	hud.atualizar(run)
+	_atualizar_tela()
 	await get_tree().create_timer(1.4).timeout
 
 
@@ -794,7 +1078,7 @@ func _evento(id: String) -> void:
 		_mercador = true
 	else:
 		hud.faixa(d["nome"].to_upper(), Estilo.PAPEL, 0.8, Estilo.F_GRANDE, run.aplicar_evento(id, escolha[0]))
-	hud.atualizar(run)
+	_atualizar_tela()
 
 
 func _feira() -> void:
@@ -804,20 +1088,25 @@ func _feira() -> void:
 		_mercador = false
 	var f := Feira.new()
 	add_child(f)
-	f.abrir(run)
+	mao.esconder(true)
+	f.abrir(run, tabuleiro, hud)
 	Som.efeito("moeda", -6.0)
+	get_tree().create_timer(2.2).timeout.connect(func() -> void: tutorial.mostrar("feira"))
 	if _pasta != "":
-		await get_tree().create_timer(0.6).timeout
+		await get_tree().create_timer(1.4).timeout
 		await _print("p09_feira")
 		if not run.feira_cartas.is_empty():
 			f._comprar_carta(0)
 		get_tree().create_timer(0.3).timeout.connect(func() -> void: f.terminou.emit())
 	await f.terminou
+	await f.fechar()
 	f.queue_free()
-	hud.atualizar(run)
+	_atualizar_tela()
+	mao.baralho(run.baralho.size())
 
 
 func _fim(vitoria: bool) -> void:
+	Jogo.apagar_jornada()
 	var v := _painel_base("Vitória! O Espantalho Faminto caiu" if vitoria else "Fim da jornada",
 		Estilo.OURO.lightened(0.4) if vitoria else Estilo.PAPEL)
 	if vitoria:
@@ -834,10 +1123,10 @@ func _fim(vitoria: bool) -> void:
 	var nova := Estilo.botao("NOVA JORNADA", Estilo.F_NORMAL, Estilo.BRILHO_CLARO)
 	nova.pressed.connect(func() -> void:
 		Jogo.nova_run(run.guia)
-		get_tree().reload_current_scene())
+		Carregando.ir_para(Jogo.CENA_PARTIDA))
 	h.add_child(nova)
 	var menu := Estilo.botao("MENU", Estilo.F_NORMAL)
-	menu.pressed.connect(func() -> void: get_tree().change_scene_to_file(Jogo.CENA_MENU))
+	menu.pressed.connect(func() -> void: Carregando.ir_para(Jogo.CENA_MENU))
 	h.add_child(menu)
 	if _pasta != "":
 		await _print("p20_fim")
@@ -884,6 +1173,64 @@ func _ate(estado: String, limite := 30.0) -> void:
 
 
 ## Joga a Etapa 1 (três Florestas: Tríade) e a Etapa 2 (com um Covil de Lobos e o aparo), tirando prints.
+## Teste do mouse de verdade (o bug da rodada 1: a carta não ia para o mapa): manda eventos de mouse para a
+## tela como se alguém arrastasse a primeira carta até a casa 2 e depois clicasse na carta e na casa 3.
+##   Godot --path . --audio-driver Dummy res://scenes/partida.tscn -- --captura=<pasta> --teste-mouse
+func _teste_mouse() -> void:
+	await _ate("tracar", 30.0)
+	await get_tree().create_timer(1.0).timeout
+	var vp := get_viewport()
+	var mover := func(de: Vector2, ate: Vector2, apertado: bool) -> void:
+		for k in 12:
+			var ev := InputEventMouseMotion.new()
+			ev.position = de.lerp(ate, (k + 1) / 12.0)
+			ev.global_position = ev.position
+			ev.button_mask = MOUSE_BUTTON_MASK_LEFT if apertado else 0
+			vp.push_input(ev, true)
+			await get_tree().process_frame
+	var botao := func(pos: Vector2, apertado: bool) -> void:
+		var ev := InputEventMouseButton.new()
+		ev.position = pos
+		ev.global_position = pos
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = apertado
+		vp.push_input(ev, true)
+		await get_tree().process_frame
+	# 1) arrastar a primeira carta até a casa 2
+	var cv: CartaVisual = mao.cartas[0]
+	var de := mao.centro_da_carta(cv)
+	var alvo := _tela_da_casa(1)
+	await mover.call(Vector2(960, 300), de, false)
+	await botao.call(de, true)
+	await mover.call(de, alvo, true)
+	await _print("t01_arrastando")
+	await botao.call(alvo, false)
+	await get_tree().create_timer(1.4).timeout
+	var ok1 := not run.estrada[1].vazia()
+	print("teste mouse: arrastar até a casa 2 -> ", "ok" if ok1 else "FALHOU")
+	# 2) clicar numa carta e depois na casa 3
+	cv = mao.cartas[0]
+	de = mao.centro_da_carta(cv)
+	await mover.call(alvo, de, false)
+	await botao.call(de, true)
+	await botao.call(de, false)
+	var casa := _tela_da_casa(2)
+	await mover.call(de, casa, false)
+	await botao.call(casa, true)
+	await botao.call(casa, false)
+	await get_tree().create_timer(1.4).timeout
+	var ok2 := not run.estrada[2].vazia()
+	print("teste mouse: clique na carta e na casa 3 -> ", "ok" if ok2 else "FALHOU")
+	# 3) desfazer devolve a carta
+	_desfazer()
+	await get_tree().create_timer(0.3).timeout
+	var ok3 := run.estrada[2].vazia() and run.jogadas == Run.JOGADAS - 1
+	print("teste mouse: desfazer -> ", "ok" if ok3 else "FALHOU")
+	await _print("t02_depois")
+	print("teste mouse: ", "TUDO OK" if ok1 and ok2 and ok3 else "COM FALHAS")
+	get_tree().quit()
+
+
 func _teste_automatico() -> void:
 	await _ate("tracar")
 	await get_tree().create_timer(1.6).timeout

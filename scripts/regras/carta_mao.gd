@@ -29,5 +29,16 @@ func copia() -> CartaMao:
 	return c
 
 
+func para_dict() -> Dictionary:
+	return {"uid": uid, "id": id, "edicao": edicao, "melhorada": melhorada}
+
+
+static func de_dict(d: Dictionary) -> CartaMao:
+	var c := CartaMao.new(String(d.get("id", "")), int(d.get("uid", 0)))
+	c.edicao = String(d.get("edicao", ""))
+	c.melhorada = bool(d.get("melhorada", false))
+	return c
+
+
 func _to_string() -> String:
 	return "%s#%d%s%s" % [id, uid, ("+" if melhorada else ""), ("(" + edicao + ")" if edicao != "" else "")]

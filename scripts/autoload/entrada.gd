@@ -17,6 +17,8 @@ const ACOES := {
 	"zoom_mais": [KEY_EQUAL, KEY_KP_ADD],
 	"zoom_menos": [KEY_MINUS, KEY_KP_SUBTRACT],
 	"cancelar": [KEY_ESCAPE],
+	"tela_cheia": [KEY_F11], ## tela cheia / janela (Alt+Enter também)
+	"desfazer": [KEY_Z, KEY_BACKSPACE], ## desfaz a última carta posta na estrada
 }
 
 const JOYPAD_BOTOES := {
@@ -52,6 +54,7 @@ func _ready() -> void:
 ## outro programa). A imagem continua em 1920x1080, só mostrada reduzida.
 func _janela_de_teste() -> void:
 	var w := get_window()
+	w.mode = Window.MODE_WINDOWED
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	w.content_scale_size = Vector2i(1920, 1080)
 	w.unfocusable = true
@@ -89,3 +92,23 @@ func _registrar() -> void:
 			var mb := InputEventMouseButton.new()
 			mb.button_index = MOUSE_BOTOES[acao]
 			InputMap.action_add_event(acao, mb)
+
+
+## Tela cheia (o jogo abre assim) e janela: F11 ou Alt+Enter, em qualquer tela.
+func _unhandled_input(event: InputEvent) -> void:
+	if em_teste_automatico():
+		return
+	var alt_enter := false
+	if event is InputEventKey:
+		var k := event as InputEventKey
+		alt_enter = k.pressed and not k.echo and k.keycode == KEY_ENTER and k.alt_pressed
+	if event.is_action_pressed("tela_cheia") or alt_enter:
+		alternar_tela_cheia()
+		get_viewport().set_input_as_handled()
+
+
+func alternar_tela_cheia() -> void:
+	var w := get_window()
+	var cheia := w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+	w.mode = Window.MODE_WINDOWED if cheia else Window.MODE_FULLSCREEN
+	Jogo.preferencia("tela_cheia", not cheia)

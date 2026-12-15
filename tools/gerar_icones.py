@@ -628,7 +628,8 @@ def salvar(nome, linhas):
 
 
 if __name__ == "__main__":
-    nomes = sys.argv[1:] or list(ICONES)
+    # os feitiços agora são de 24x24 (tools/gerar_icones_detalhados.py); aqui só se pedir pelo nome
+    nomes = sys.argv[1:] or [n for n in ICONES if not n.startswith("f_")]
     for n in nomes:
         salvar(n, ICONES[n])
     print(len(nomes), "ícones gerados")

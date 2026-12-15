@@ -73,7 +73,7 @@ def manchas(im, r, base, outras, pesos):
 
 def grama():
     r = random.Random(11)
-    g0, g1, g2, g3 = hexa("3b6633"), hexa("4a7a3b"), hexa("588c43"), hexa("6c9f4e")
+    g0, g1, g2, g3 = hexa("2f3b33"), hexa("3a4a3d"), hexa("465845"), hexa("5b6a52")
     im = Img()
     manchas(im, r, g1, [g2, g0], [70, 20, 10])
     # tufos: risquinhos de 2 px com a ponta clara e a sombra embaixo
@@ -82,7 +82,7 @@ def grama():
         im.set(x, y, g3)
         im.set(x, y + 1, g2)
         im.set(x, y + 2, g0)
-    for cor in ("e8d77a", "f2efe0", "d98aa8"):  # florzinhas raras
+    for cor in ("8c8460", "7d7a5a", "9a8f66"):  # capim seco, raro
         x, y = r.randrange(N), r.randrange(N)
         im.set(x, y, hexa(cor))
     im.salvar("grama")
@@ -90,7 +90,7 @@ def grama():
 
 def grama_escura():
     r = random.Random(12)
-    g0, g1, g2 = hexa("2c4f2b"), hexa("365f31"), hexa("44713a")
+    g0, g1, g2 = hexa("232d28"), hexa("2b3730"), hexa("35433a")
     im = Img()
     manchas(im, r, g1, [g2, g0], [65, 20, 15])
     for k in range(26):
@@ -102,8 +102,8 @@ def grama_escura():
 
 def terra():
     r = random.Random(21)
-    t0, t1, t2 = hexa("5c3f29"), hexa("6d4b31"), hexa("7c5839")
-    seixo, seixo_sombra = hexa("93765a"), hexa("47301f")
+    t0, t1, t2 = hexa("43392f"), hexa("4f443a"), hexa("5c5045")
+    seixo, seixo_sombra = hexa("7a7268"), hexa("2f2822")
     im = Img()
     manchas(im, r, t1, [t2, t0], [60, 25, 15])
     for k in range(16):
@@ -118,9 +118,9 @@ def terra():
 def calcada():
     """Pedras arredondadas de ~8x6 com rejunte escuro."""
     r = random.Random(31)
-    rejunte = hexa("463f3a")
-    tons = [hexa("8b8279"), hexa("7c746c"), hexa("978d82"), hexa("847b72")]
-    luz, sombra = hexa("aaa094"), hexa("5f5852")
+    rejunte = hexa("2a2d30")
+    tons = [hexa("666b6f"), hexa("5b6064"), hexa("71767a"), hexa("62676b")]
+    luz, sombra = hexa("8a8f92"), hexa("464a4e")
     im = Img(cor=rejunte)
     for linha in range(5):
         y0 = linha * 6 + (1 if linha % 2 else 0)
@@ -147,9 +147,9 @@ def calcada():
 def estrada_real():
     """Lajes grandes em fiada corrida, claras e um pouco quentes."""
     r = random.Random(41)
-    rejunte = hexa("564e47")
-    tons = [hexa("a69c90"), hexa("998f84"), hexa("aea395")]
-    luz, sombra = hexa("c2b8aa"), hexa("7d746a")
+    rejunte = hexa("34373a")
+    tons = [hexa("7f817d"), hexa("757772"), hexa("888a85")]
+    luz, sombra = hexa("a3a5a0"), hexa("5c5e5a")
     im = Img(cor=rejunte)
     for linha in range(4):
         y0 = linha * 8
@@ -172,8 +172,8 @@ def estrada_real():
 
 def praca():
     r = random.Random(51)
-    t0, t1, t2 = hexa("5a4232"), hexa("67503c"), hexa("735a43")
-    pedra, pedra_luz, pedra_sombra = hexa("857766"), hexa("a19280"), hexa("4c3c2f")
+    t0, t1, t2 = hexa("2f2a26"), hexa("38322c"), hexa("413a33")
+    pedra, pedra_luz, pedra_sombra = hexa("57534d"), hexa("6c6862"), hexa("221e1b")
     im = Img()
     manchas(im, r, t1, [t2, t0], [60, 25, 15])
     for k in range(7):  # pedras chatas
@@ -202,9 +202,9 @@ def cinzas():
 def rocha():
     """Blocos de pedra roxo-acinzentada em fiadas, com musgo no alto de alguns."""
     r = random.Random(71)
-    rejunte = hexa("272230")
-    tons = [hexa("4f4659"), hexa("5a5064"), hexa("463e50"), hexa("544b5e")]
-    luz, sombra, musgo = hexa("6d637a"), hexa("362f40"), hexa("4f6b3a")
+    rejunte = hexa("151a1e")
+    tons = [hexa("3c454d"), hexa("444e57"), hexa("353e46"), hexa("404a52")]
+    luz, sombra, musgo = hexa("58636c"), hexa("272e35"), hexa("394a3c")
     im = Img(cor=rejunte)
     y0 = 0
     for linha, altura in enumerate([8, 8, 8, 8]):
@@ -234,7 +234,7 @@ def terra_lado():
     """Barranco de terra com pedrinhas e raízes (lado das casas, embaixo da grama)."""
     r = random.Random(81)
     im = Img()
-    manchas(im, r, hexa("56402f"), [hexa("624a37"), hexa("483526")], [60, 25, 15])
+    manchas(im, r, hexa("3a312a"), [hexa("443a31"), hexa("2f2822")], [60, 25, 15])
     for k in range(10):
         x, y = r.randrange(N), r.randrange(N)
         im.set(x, y, hexa("7a6a58"))
@@ -251,8 +251,8 @@ def terra_lado():
 
 def madeira():
     r = random.Random(91)
-    tons = [hexa("8a5a36"), hexa("7b4f2f"), hexa("93633c")]
-    fresta, veio = hexa("472b1a"), hexa("6a4228")
+    tons = [hexa("5e4c3d"), hexa("544435"), hexa("685545")]
+    fresta, veio = hexa("261d17"), hexa("4a3c30")
     im = Img()
     for tabua in range(4):
         cor = tons[tabua % 3]
@@ -272,7 +272,7 @@ def madeira_escura():
     r = random.Random(92)
     im = Img()
     for x in range(N):
-        cor = hexa("5a3a24") if (x // 6) % 2 == 0 else hexa("523420")
+        cor = hexa("3d3028") if (x // 6) % 2 == 0 else hexa("372b24")
         for y in range(N):
             c = cor
             if x % 6 == 5:
@@ -285,7 +285,7 @@ def madeira_escura():
 
 def telhado():
     """Telhas de barro em fiadas desencontradas."""
-    luz, base, escuro, sombra = hexa("c45a3c"), hexa("a8452f"), hexa("923a27"), hexa("6a271a")
+    luz, base, escuro, sombra = hexa("8a4636"), hexa("74392c"), hexa("643125"), hexa("41201a")
     im = Img(cor=base)
     for linha in range(4):
         y0 = linha * 8
@@ -308,7 +308,7 @@ def telhado():
 
 def palha():
     r = random.Random(101)
-    tons = [hexa("c9a24a"), hexa("b8913d"), hexa("d6b25a")]
+    tons = [hexa("8c7a4e"), hexa("7d6c44"), hexa("998756")]
     im = Img()
     for x in range(N):
         cor = r.choice(tons)
@@ -325,7 +325,7 @@ def palha():
 def reboco():
     r = random.Random(111)
     im = Img()
-    manchas(im, r, hexa("d8c49c"), [hexa("cdb88f"), hexa("e2d1ad")], [70, 18, 12])
+    manchas(im, r, hexa("948b7c"), [hexa("8a8172"), hexa("9e9585")], [70, 18, 12])
     for k in range(2):
         x, y = r.randrange(N), r.randrange(N)
         for t in range(4):
@@ -335,9 +335,9 @@ def reboco():
 
 def pedra_parede():
     r = random.Random(121)
-    rejunte = hexa("4a443f")
-    tons = [hexa("8a837a"), hexa("7d766e"), hexa("948c82")]
-    luz, sombra = hexa("a59d92"), hexa("625b55")
+    rejunte = hexa("2c2e30")
+    tons = [hexa("63676a"), hexa("5a5e61"), hexa("6c7073")]
+    luz, sombra = hexa("80858a"), hexa("44484b")
     im = Img(cor=rejunte)
     for linha in range(4):
         y0 = linha * 8
@@ -360,7 +360,7 @@ def pedra_parede():
 def lona():
     r = random.Random(131)
     im = Img()
-    manchas(im, r, hexa("e4d9bf"), [hexa("d8cbb0"), hexa("ece3cc")], [70, 20, 10])
+    manchas(im, r, hexa("b4aa92"), [hexa("a89e86"), hexa("bdb39b")], [70, 20, 10])
     for y in (0, 16):
         for x in range(N):
             im.set(x, y, hexa("bcae8f"))
@@ -373,7 +373,7 @@ def lona():
 
 def trigo():
     r = random.Random(141)
-    base, haste, espiga, sombra = hexa("b3852c"), hexa("cf9f3e"), hexa("e8c25a"), hexa("86621f")
+    base, haste, espiga, sombra = hexa("806a36"), hexa("957d42"), hexa("ad9452"), hexa("5c4b27")
     im = Img(cor=base)
     for x in range(N):
         if x % 2 == 0:
@@ -391,7 +391,7 @@ def trigo():
 
 def folhas():
     r = random.Random(151)
-    g0, g1, g2, g3 = hexa("234a2d"), hexa("2f5a36"), hexa("3b6b3e"), hexa("4f8248")
+    g0, g1, g2, g3 = hexa("19261f"), hexa("213128"), hexa("2a3c31"), hexa("36493c")
     im = Img()
     manchas(im, r, g1, [g2, g0], [55, 25, 20])
     for k in range(40):  # agulhas em diagonal
@@ -403,7 +403,7 @@ def folhas():
 
 def folhas_claras():
     r = random.Random(152)
-    g0, g1, g2, g3 = hexa("3f6b2e"), hexa("4f7f36"), hexa("5f9440"), hexa("78ad52")
+    g0, g1, g2, g3 = hexa("2c3a2c"), hexa("354535"), hexa("40513f"), hexa("4f604c")
     im = Img()
     manchas(im, r, g1, [g2, g0], [55, 25, 20])
     for k in range(30):
@@ -417,9 +417,9 @@ def casca():
     r = random.Random(161)
     im = Img()
     for x in range(N):
-        cor = hexa("5d3d27") if x % 4 else hexa("4a2f1e")
+        cor = hexa("3f362f") if x % 4 else hexa("2f2823")
         for y in range(N):
-            im.set(x, y, cor if r.random() > 0.12 else hexa("74503a"))
+            im.set(x, y, cor if r.random() > 0.12 else hexa("524840"))
     im.salvar("casca")
 
 
@@ -433,12 +433,12 @@ def neve():
 def agua():
     r = random.Random(181)
     im = Img()
-    manchas(im, r, hexa("2f5e77"), [hexa("356a84"), hexa("29546b")], [60, 25, 15])
+    manchas(im, r, hexa("1d3439"), [hexa("223d43"), hexa("182c31")], [60, 25, 15])
     for k in range(10):  # reflexos curtinhos
         x, y = r.randrange(N), r.randrange(N)
         for t in range(r.choice([3, 4, 5])):
-            im.set(x + t, y, hexa("7fb6c9"))
-        im.set(x + 1, y + 1, hexa("4f8aa3"))
+            im.set(x + t, y, hexa("6f97a0"))
+        im.set(x + 1, y + 1, hexa("3d5f66"))
     im.salvar("agua")
 
 

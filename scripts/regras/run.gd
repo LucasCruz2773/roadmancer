@@ -351,7 +351,7 @@ func encerrar_etapa(luz: int, contribuicao: Array[float]) -> Dictionary:
 			estrada[alvo].devorada = true
 			r["devorada"] = alvo
 	ouro += int(r["ouro_base"]) + int(r["ouro_excedente"])
-	if guia == "bento":
+	if guia == "corvin":
 		r["juros"] = mini(5, ouro / 5)
 		ouro += int(r["juros"])
 	# a mão volta para o baralho; o que valia só nesta Etapa acaba
@@ -638,6 +638,95 @@ func clonar() -> Run:
 		r.estrada.append(c.clonar())
 	r.mao = mao.duplicate()
 	r.baralho = baralho.duplicate()
+	return r
+
+
+const _CAMPOS := ["guia", "semente", "etapa", "lanternas", "lanternas_max", "ouro", "escolta_perm", "escolta_temp",
+	"jogadas", "redesenhos", "habilidade_usada", "pacto", "cometa", "bruma_espessa", "estatua", "cantil",
+	"covis_vencidos", "custo_troca", "_uid"]
+
+
+## Volta a run para uma cópia guardada antes (o Desfazer da partida). As cartas são as mesmas (a cópia
+## não duplica as cartas); quem mexe em edição guarda e devolve à parte.
+func restaurar(outra: Run) -> void:
+	for campo in _CAMPOS:
+		set(campo, outra.get(campo))
+	amuletos = outra.amuletos.duplicate()
+	constelacoes_feitas = outra.constelacoes_feitas.duplicate()
+	rng.seed = outra.rng.seed
+	rng.state = outra.rng.state
+	estrada.clear()
+	for c in outra.estrada:
+		estrada.append(c.clonar())
+	mao = outra.mao.duplicate()
+	baralho = outra.baralho.duplicate()
+
+
+## Prévia da Luz (a tela mostra antes de PARTIR): simula as voltas da Etapa numa cópia, sem aparo nenhum
+## (os Covis se decidem por Escolta contra Força; o aparo só soma). O sorteio da cópia é outro, para a
+## prévia não adivinhar a Fonte da Fortuna.
+func prever() -> Dictionary:
+	var copia := clonar()
+	copia.rng.seed = rng.seed ^ 0x5bd1e995
+	var luz := 0
+	var contrib: Array[float] = []
+	var brilho := 0
+	var fervor := 1.0
+	for v in voltas_da_etapa():
+		var p := copia.nova_procissao()
+		p.iniciar()
+		while not p.acabou_o_laco():
+			p.passo()
+			while p.aguardando_combate:
+				p.resolver_combate(["acerto", "acerto", "acerto", "acerto", "acerto", "acerto", "acerto", "acerto"])
+		p.fechar()
+		luz += p.luz
+		contrib = p.contribuicao
+		brilho = p.brilho
+		fervor = p.fervor
+	return {"luz": luz, "contribuicao": contrib, "brilho": brilho, "fervor": fervor}
+
+
+## A jornada salva (o Continuar do menu): tudo o que a run precisa para recomeçar no começo de uma Etapa.
+func para_dict() -> Dictionary:
+	var d := {}
+	for campo in _CAMPOS:
+		d[campo] = get(campo)
+	d["amuletos"] = Array(amuletos)
+	d["constelacoes_feitas"] = constelacoes_feitas.duplicate()
+	d["rng_seed"] = rng.seed
+	d["rng_state"] = rng.state
+	d["recorde_luz"] = recorde_luz
+	d["ultima_contribuicao"] = Array(ultima_contribuicao)
+	d["estrada"] = estrada.map(func(c: Casa) -> Dictionary: return c.para_dict())
+	d["mao"] = mao.map(func(c: CartaMao) -> Dictionary: return c.para_dict())
+	d["baralho"] = baralho.map(func(c: CartaMao) -> Dictionary: return c.para_dict())
+	return d
+
+
+## Os guias mudaram de nome (Bento virou Corvin, Sálvia virou Morwen): jornadas salvas antes ainda abrem.
+const GUIAS_ANTIGAS := {"bento": "corvin", "salvia": "morwen"}
+
+
+static func de_dict(d: Dictionary, p_desbloqueios := {}) -> Run:
+	var r := Run.new()
+	for campo in _CAMPOS:
+		if d.has(campo):
+			r.set(campo, d[campo])
+	r.amuletos.assign(d.get("amuletos", []))
+	r.constelacoes_feitas = d.get("constelacoes_feitas", {})
+	r.rng.seed = d.get("rng_seed", 0)
+	r.rng.state = d.get("rng_state", 0)
+	r.recorde_luz = d.get("recorde_luz", 0)
+	r.ultima_contribuicao.assign(d.get("ultima_contribuicao", []))
+	r.desbloqueios = p_desbloqueios
+	r.guia = String(GUIAS_ANTIGAS.get(r.guia, r.guia)) # jornadas salvas antes dos nomes novos
+	for cd: Dictionary in d.get("estrada", []):
+		r.estrada.append(Casa.de_dict(cd))
+	for cd: Dictionary in d.get("mao", []):
+		r.mao.append(CartaMao.de_dict(cd))
+	for cd: Dictionary in d.get("baralho", []):
+		r.baralho.append(CartaMao.de_dict(cd))
 	return r
 
 

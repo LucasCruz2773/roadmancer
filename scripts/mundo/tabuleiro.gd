@@ -26,7 +26,7 @@ const CORES_EDICAO := {"dourada": Color("#f0c64a"), "encantada": Color("#b07cf0"
 	"amaldicoada": Color("#7a3c9f")}
 const FONTE_NUMEROS := preload("res://assets/ui/fonte_negrito.fnt")
 const FONTE := preload("res://assets/ui/fonte_pixel.fnt")
-const SHADER_BRUMA := preload("res://shaders/bruma.gdshader")
+const SHADER_NEVOA := preload("res://shaders/bruma_volume.gdshader")
 
 var camera: CameraDiorama
 var fogueira: Fogueira
@@ -44,11 +44,12 @@ var _calor: Array[float] = [] ## brilho de descanso da estrada (sobe com as pass
 var _lampioes: Array[Node3D] = []
 var _numeros: Array[Label3D] = []
 var _molduras: Array[Node3D] = []
-var _validas: Array[MeshInstance3D] = []
+var _validas: Array[Node3D] = []
 var _domos: Array[Node3D] = []
 var _auras: Array[Node3D] = []
-var _bruma_alta: ShaderMaterial
-var _bruma_media: ShaderMaterial
+var _nevoas: Array[ShaderMaterial] = [] ## os volumes da Bruma (mar embaixo, borda, chão)
+var _densidades: Array[float] = []
+var _ruido: NoiseTexture3D
 var _realce := -1
 var _mat_valida: StandardMaterial3D
 var _t := 0.0
@@ -67,6 +68,8 @@ func _ready() -> void:
 	fogueira.name = "Fogueira"
 	fogueira.position = Vector3(0, PRACA_Y, 0)
 	add_child(fogueira)
+	add_child(Particulas.vagalumes(Vector3(0, 0.7, 0), Vector3(10, 1.0, 10), 26))
+	_criaturas_da_bruma()
 	caravana = Caravana.new()
 	caravana.name = "Caravana"
 	add_child(caravana)
@@ -79,8 +82,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_animar_olhos()
 	if _mat_valida:
-		var a := 0.22 + 0.12 * sin(_t * 5.0)
+		var a := 0.45 + 0.25 * sin(_t * 5.0) # a moldura das casas que servem respira
 		_mat_valida.albedo_color.a = a
 
 
@@ -144,38 +148,65 @@ func _ambiente() -> void:
 	we.name = "Ambiente"
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#0e0a1a")
+	env.background_color = Color("#070c0f")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#6a5c9c")
-	env.ambient_light_energy = 0.6
+	env.ambient_light_color = Color("#5a7080")
+	env.ambient_light_energy = 0.32
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 1.2
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 0.95
+	env.glow_intensity = 0.75
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 0.9
 	env.ssao_enabled = true
-	env.ssao_radius = 0.45
-	env.ssao_intensity = 1.3
+	env.ssao_radius = 0.5
+	env.ssao_intensity = 1.6
+	# a Bruma: névoa volumétrica (a luz da lua e da Fogueira vira facho dentro dela)
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.006
+	env.volumetric_fog_albedo = Color("#7f8f97")
+	env.volumetric_fog_emission = Color("#05090b")
+	env.volumetric_fog_emission_energy = 1.0
+	env.volumetric_fog_anisotropy = 0.6
+	env.volumetric_fog_length = 72.0
+	env.volumetric_fog_detail_spread = 2.0
+	env.volumetric_fog_ambient_inject = 0.18
+	env.volumetric_fog_temporal_reprojection_enabled = true
+	# gradação dark fantasy: sombras puxadas para o azul-petróleo, luzes para o âmbar, pouca saturação
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.08
-	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 0.86
+	env.adjustment_contrast = 1.1
+	env.adjustment_color_correction = Tabuleiro.gradacao()
 	we.environment = env
 	add_child(we)
 	ambiente = env
 
 
+static func gradacao() -> GradientTexture1D:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.02, 0.05, 0.065))
+	g.add_point(0.32, Color(0.22, 0.31, 0.34))
+	g.add_point(0.68, Color(0.69, 0.67, 0.6))
+	g.set_color(g.get_point_count() - 1, Color(1.0, 0.95, 0.84))
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	t.width = 256
+	return t
+
+
 func _luzes() -> void:
 	lua = DirectionalLight3D.new()
 	lua.name = "Lua"
-	lua.light_color = Color("#a3adea")
-	lua.light_energy = 0.5
+	lua.light_color = Color("#a9c0d2")
+	lua.light_energy = 0.8
+	lua.light_volumetric_fog_energy = 3.0
 	lua.shadow_enabled = true
 	lua.shadow_bias = 0.04
-	lua.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	lua.directional_shadow_max_distance = 60.0
+	lua.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	lua.directional_shadow_max_distance = 70.0
 	add_child(lua)
-	lua.basis = Basis.looking_at(Vector3(0.75, -1.0, -0.15).normalized(), Vector3.UP)
+	# a luz fria entra pela esquerda, de cima e de trás: os fachos cruzam a ilha na diagonal
+	lua.basis = Basis.looking_at(Vector3(0.78, -0.6, 0.18).normalized(), Vector3.UP)
 
 
 func _ilha() -> void:
@@ -199,16 +230,15 @@ func _ilha() -> void:
 
 func _praca() -> void:
 	Kit.caixa(self, Vector3(5.96, 0.26, 5.96), Vector3(0, -0.48, 0), Kit.mat("praca"))
-	# pilares em ruína nas quatro quinas da praça (alturas escolhidas, de propósito diferentes)
-	var alturas := [0.62, 0.3, 0.48, 0.2]
-	var quinas := [Vector3(-2.3, 0, -2.3), Vector3(2.3, 0, -2.3), Vector3(2.3, 0, 2.3), Vector3(-2.3, 0, 2.3)]
-	var pedra := Kit.mat("pedra_parede", Color(0.85, 0.82, 0.92))
+	# lanternas nas quatro quinas da praça (o âmbar em volta da Fogueira) e pedras caídas entre elas
+	var quinas := [Vector3(-2.55, 0, -2.55), Vector3(2.55, 0, -2.55), Vector3(2.55, 0, 2.55), Vector3(-2.55, 0, 2.55)]
+	var pedra := Kit.mat("pedra_parede")
 	for k in 4:
 		var base: Vector3 = quinas[k] + Vector3(0, PRACA_Y, 0)
-		Kit.caixa(self, Vector3(0.46, 0.12, 0.46), base, pedra)
-		Kit.caixa(self, Vector3(0.34, alturas[k], 0.34), base + Vector3(0, 0.12, 0), pedra)
-		Kit.caixa(self, Vector3(0.18, 0.14, 0.2), base + Vector3(0.05, 0.12 + alturas[k], -0.04), pedra,
-			Vector3(0, 0.3, 0.12))
+		var poste := Pecas.poste_lanterna(self, base, 1.0, 0.8)
+		poste.rotation.y = -PI * 0.25 - k * PI * 0.5
+		Kit.caixa(self, Vector3(0.34, 0.16, 0.24), base + Vector3(0.25 if k % 2 == 0 else -0.25, 0, 0.12), pedra,
+			Vector3(0, 0.4 * k, 0))
 
 
 func _criar_casa(i: int) -> void:
@@ -260,6 +290,7 @@ func _criar_casa(i: int) -> void:
 	num.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	num.position = (f * -0.8 + n * 0.22) if not eh_quina(i) else (f * 0.15 + n * 0.22)
 	num.position.y = 0.12
+	num.visible = false # o tabuleiro fica limpo: o número aparece com o mouse em cima
 	casa.add_child(num)
 	_numeros.append(num)
 	var sombra := num.duplicate() as Label3D
@@ -285,7 +316,18 @@ func _criar_casa(i: int) -> void:
 		_mat_valida.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_mat_valida.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_mat_valida.albedo_color = Color(1.0, 0.85, 0.45, 0.3)
-	var valida := Kit.plano(casa, Vector2(lado, lado), Vector3(0, 0.03, 0), _mat_valida)
+	# "pode pôr aqui": só uma moldura fina na beira da casa (encher a casa de cor deixava o tabuleiro amarelo)
+	var valida := Node3D.new()
+	valida.position = Vector3(0, 0.035, 0)
+	casa.add_child(valida)
+	var m_lado := lado - 0.16
+	for k in 4:
+		var horizontal := k < 2
+		var sinal := -1.0 if k % 2 == 0 else 1.0
+		var tam_b := Vector3(m_lado, 0.012, 0.04) if horizontal else Vector3(0.04, 0.012, m_lado)
+		var pos_b := Vector3(0, 0, sinal * m_lado * 0.5) if horizontal else Vector3(sinal * m_lado * 0.5, 0, 0)
+		var barra := Kit.bloco(valida, tam_b, pos_b, _mat_valida)
+		barra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	valida.visible = false
 	_validas.append(valida)
 	_domos.append(null)
@@ -295,53 +337,52 @@ func _criar_casa(i: int) -> void:
 
 
 func _bruma() -> void:
-	# camadas de névoa: a funda, a do meio (enrola o pé da ilha), fiapos rente à borda e a alta, de longe
-	var camadas := [
-		{"y": -6.2, "tam": 150.0, "cobertura": 0.95, "escala": 0.05, "semente": 0.0, "op": 1.0,
-			"cores": [Color("#0c0816"), Color("#1a1330"), Color("#2c2248")]},
-		{"y": -2.9, "tam": 120.0, "cobertura": 0.62, "escala": 0.085, "semente": 3.0, "op": 1.0,
-			"cores": [Color("#150f27"), Color("#2c2150"), Color("#52437e")]},
-		{"y": -1.05, "tam": 90.0, "cobertura": 0.34, "escala": 0.14, "semente": 7.0, "op": 1.0,
-			"cores": [Color("#2a2046"), Color("#4c3d78"), Color("#8676b4")]},
-		{"y": 0.35, "tam": 110.0, "cobertura": 0.5, "escala": 0.07, "semente": 11.0, "op": 1.0,
-			"cores": [Color("#1c1534"), Color("#352a5c"), Color("#615292")]},
-	]
-	for k in camadas.size():
-		var c: Dictionary = camadas[k]
-		var mi := MeshInstance3D.new()
-		var p := PlaneMesh.new()
-		p.size = Vector2(c["tam"], c["tam"])
-		mi.mesh = p
-		mi.position = Vector3(0, c["y"], 0)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m := ShaderMaterial.new()
-		m.shader = SHADER_BRUMA
-		m.set_shader_parameter("cor_funda", c["cores"][0])
-		m.set_shader_parameter("cor_media", c["cores"][1])
-		m.set_shader_parameter("cor_clara", c["cores"][2])
-		m.set_shader_parameter("cobertura", c["cobertura"])
-		m.set_shader_parameter("escala", c["escala"])
-		m.set_shader_parameter("semente", c["semente"])
-		m.set_shader_parameter("opacidade", c["op"])
-		m.render_priority = k
-		if k == 3:
-			m.set_shader_parameter("clareira", 8.6)
-			m.set_shader_parameter("borda_clareira", 3.5)
-			_bruma_alta = m
-		if k == 1:
-			_bruma_media = m
-		mi.material_override = m
-		add_child(mi)
+	_ruido = NoiseTexture3D.new()
+	_ruido.width = 64
+	_ruido.height = 64
+	_ruido.depth = 64
+	_ruido.seamless = true
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 0.035
+	n.fractal_octaves = 3
+	_ruido.noise = n
+	# o mar de névoa embaixo da ilha, os rolos que sobem pela borda e os fiapos rente ao chão
+	_volume_de_nevoa(Vector3(0, -7.0, 0), Vector3(90, 9, 90), 1.5, 0.05, 0.16, 0.42, Color("#5d6e78"))
+	_volume_de_nevoa(Vector3(0, -2.0, 0), Vector3(34, 4.6, 34), 1.0, 0.13, 0.5, 0.5, Color("#6d7e88"))
+	_volume_de_nevoa(Vector3(0, 0.3, 0), Vector3(14, 1.0, 14), 0.3, 0.3, 2.4, 0.56, Color("#8a9ba3"))
+
+
+func _volume_de_nevoa(centro: Vector3, tam: Vector3, densidade: float, escala: float, queda: float, corte: float,
+		cor: Color) -> FogVolume:
+	var v := FogVolume.new()
+	v.size = tam
+	v.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	v.position = centro
+	var m := ShaderMaterial.new()
+	m.shader = SHADER_NEVOA
+	m.set_shader_parameter("densidade", densidade)
+	m.set_shader_parameter("escala", escala)
+	m.set_shader_parameter("queda_altura", queda)
+	m.set_shader_parameter("corte", corte)
+	m.set_shader_parameter("cor", cor)
+	m.set_shader_parameter("borda", minf(2.5, tam.y * 0.45))
+	m.set_shader_parameter("ruido", _ruido)
+	v.material = m
+	add_child(v)
+	_nevoas.append(m)
+	_densidades.append(densidade)
+	return v
 
 
 func _ruinas() -> void:
-	# seis ilhotas com ruínas em volta, a distâncias iguais (60° entre elas), afundando na Bruma
-	var pedra := Kit.mat("pedra_parede", Color(0.7, 0.68, 0.82))
-	var rocha := Kit.mat("rocha", Color(0.75, 0.72, 0.85))
+	# ilhotas de pedra com ruínas em volta, a 60° umas das outras, afundando na Bruma
+	var pedra := Kit.mat("pedra_parede")
+	var rocha := Kit.mat("rocha")
 	for k in 6:
 		var a := deg_to_rad(15.0 + k * 60.0)
 		var r := 15.5 if k % 2 == 0 else 18.0
-		var base := Vector3(cos(a) * r, -2.0 - 0.6 * (k % 3), sin(a) * r)
+		var base := Vector3(cos(a) * r, -2.4 - 0.7 * (k % 3), sin(a) * r)
 		var ilhota := Node3D.new()
 		ilhota.position = base
 		ilhota.rotation.y = -a
@@ -349,17 +390,31 @@ func _ruinas() -> void:
 		Kit.cilindro(ilhota, 1.3, 0.5, 1.6, Vector3(0, -1.6, 0), rocha, 6)
 		Kit.cilindro(ilhota, 1.4, 1.4, 0.2, Vector3(0, -0.2, 0), rocha, 6)
 		match k % 3:
-			0: # arco
+			0:
 				for x in [-0.6, 0.6]:
 					Kit.caixa(ilhota, Vector3(0.36, 1.6, 0.36), Vector3(x, 0, 0), pedra)
 				Kit.caixa(ilhota, Vector3(1.6, 0.3, 0.4), Vector3(0, 1.6, 0), pedra)
-			1: # três pilares quebrados em fileira
+			1:
 				for j in 3:
 					Kit.caixa(ilhota, Vector3(0.32, 1.3 - j * 0.35, 0.32), Vector3(-0.6 + j * 0.6, 0, 0), pedra)
-			2: # torrinha
-				Kit.cilindro(ilhota, 0.5, 0.42, 1.8, Vector3.ZERO, pedra, 6)
-				Kit.cone(ilhota, 0.58, 0.6, Vector3(0, 1.8, 0), Kit.mat("telhado", Color(0.6, 0.55, 0.7)), 6)
+			2:
+				Pecas.arvore_seca(ilhota, Vector3.ZERO, 1.6, 0.8)
 		Kit.sem_sombra(ilhota)
+	# a borda de pedra da própria ilha: árvores secas nas quinas, muros caídos nos lados (lugares escolhidos)
+	var quinas := [Vector3(-5.25, 0, -5.25), Vector3(5.25, 0, -5.25), Vector3(5.25, 0, 5.25), Vector3(-5.25, 0, 5.25)]
+	for k in 4:
+		var q: Vector3 = quinas[k] + Vector3(0, -0.8, 0)
+		Pecas.arvore_seca(self, q, 1.25 if k % 2 == 0 else 1.05, k * 1.3)
+	for k in 4:
+		var lado := Vector3([0.0, 5.3, 0.0, -5.3][k], -0.8, [-5.3, 0.0, 5.3, 0.0][k])
+		var ao_longo := Vector3(1, 0, 0) if k % 2 == 0 else Vector3(0, 0, 1)
+		var muro := Node3D.new()
+		muro.position = lado + ao_longo * (1.6 if k < 2 else -1.6)
+		muro.rotation.y = 0.0 if k % 2 == 0 else PI * 0.5
+		add_child(muro)
+		for j in 3:
+			Kit.caixa(muro, Vector3(0.5, 0.55 - j * 0.15, 0.22), Vector3(-0.5 + j * 0.5, 0, 0), pedra)
+		Kit.caixa(muro, Vector3(0.3, 0.2, 0.22), Vector3(0.9, 0, 0.1), pedra, Vector3(0, 0.4, 0.2))
 
 
 # ======================================================================
@@ -420,21 +475,40 @@ func _mostrar_nivel(i: int, nivel: int, passagens: int) -> void:
 
 func _mostrar_devorada(i: int, devorada: bool) -> void:
 	if devorada and _domos[i] == null:
-		var d := Node3D.new()
-		d.name = "Domo"
+		var v := FogVolume.new()
+		v.name = "Devorada"
+		v.size = Vector3(2.1, 1.8, 2.1)
+		v.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+		v.position = Vector3(0, 0.4, 0)
 		var m := ShaderMaterial.new()
-		m.shader = SHADER_BRUMA
-		m.set_shader_parameter("cor_funda", Color("#1a1330"))
-		m.set_shader_parameter("cor_media", Color("#33285a"))
-		m.set_shader_parameter("cor_clara", Color("#5e4f8f"))
-		m.set_shader_parameter("cobertura", 0.8)
-		m.set_shader_parameter("escala", 0.9)
-		m.set_shader_parameter("vento", Vector2(0.12, 0.05))
-		for k in 3:
-			var e := Kit.esfera(d, 0.75 - k * 0.12, Vector3(-0.35 + k * 0.35, 0.12 + k * 0.08, 0.1 * (k - 1)), m, 0.55, 10)
-			e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_casas[i].add_child(d)
-		_domos[i] = d
+		m.shader = SHADER_NEVOA
+		m.set_shader_parameter("densidade", 2.4)
+		m.set_shader_parameter("escala", 0.6)
+		m.set_shader_parameter("queda_altura", 0.4)
+		m.set_shader_parameter("corte", 0.22)
+		m.set_shader_parameter("cor", Color("#7d8f99"))
+		m.set_shader_parameter("borda", 0.5)
+		m.set_shader_parameter("vento", Vector3(0.12, 0.05, 0.06))
+		m.set_shader_parameter("ruido", _ruido)
+		v.material = m
+		_casas[i].add_child(v)
+		_domos[i] = v
+		# o chão morto (cinza escura rachada, tocos) embaixo do domo: o terreno que a Bruma destruiu
+		var base := _base_lote(i)
+		var morto := Node3D.new()
+		morto.name = "ChaoMorto"
+		morto.transform = Transform3D(base.basis, base.origin - v.position)
+		v.add_child(morto)
+		var cinza := Kit.mat("cinzas", Color(0.42, 0.4, 0.48))
+		Kit.caixa(morto, Vector3(1.8, 0.03, 1.2), Vector3(0, 0.005, 0), cinza)
+		var racha := Kit.mat("rocha", Color(0.16, 0.15, 0.2))
+		for r in [[Vector3(-0.4, 0.02, -0.1), 0.5], [Vector3(0.3, 0.02, 0.2), -0.7], [Vector3(0.05, 0.02, -0.35), 1.2]]:
+			Kit.caixa(morto, Vector3(0.55, 0.012, 0.04), r[0], racha, Vector3(0, r[1], 0))
+		for k in 2:
+			Kit.cilindro(morto, 0.06, 0.05, 0.16, Vector3(-0.55 + k * 1.1, 0.03, 0.25 - k * 0.5), Kit.mat("casca", Color(0.22, 0.2, 0.22)), 5)
+		# a névoa do domo fecha devagar
+		m.set_shader_parameter("densidade", 0.0)
+		create_tween().tween_method(func(x: float) -> void: m.set_shader_parameter("densidade", x), 0.0, 3.4, 0.9)
 		if _pecas[i]:
 			_pecas[i].visible = false
 	elif not devorada and _domos[i] != null:
@@ -603,9 +677,12 @@ func realcar(i: int) -> void:
 		_molduras[_realce].visible = false
 		var c0 := _casas[_realce]
 		create_tween().tween_property(c0, "position:y", 0.0, 0.08)
+	if _realce >= 0:
+		_numeros[_realce].visible = false
 	_realce = i
 	if i >= 0:
 		_molduras[i].visible = true
+		_numeros[i].visible = true
 		create_tween().tween_property(_casas[i], "position:y", 0.06, 0.08)
 
 
@@ -644,25 +721,214 @@ func posicao_da_peca(i: int) -> Vector3:
 	return _casas[i].global_position + _base_lote(i).origin
 
 
+# ======================================================================
+# o terreno muda com as cartas (efeitos de ambiente)
+# ======================================================================
+
+var _molhadas := {} ## casa -> Node3D (a mancha molhada e as poças da Chuva Boa)
+
+
+## O que acontece no terreno quando a carta cai (folhas, respingos, rachadura...). O Covil que abre
+## treme a câmera e chega um pouco mais perto.
+func efeito_ao_por(i: int, id: String) -> void:
+	Efeitos.ao_por(self, posicao_da_peca(i), id)
+	if Cartas.existe(id) and Cartas.tipo(id) == Cartas.Tipo.COVIL:
+		camera.tremer(0.16)
+		camera.soco(2.4)
+		Som.efeito("devora", -6.0)
+
+
+## A Chuva Boa: chove nas casas e o chão fica molhado (escuro, com poças que pegam a luz) até a Etapa acabar.
+func molhar(i: int) -> void:
+	var pos := posicao_da_peca(i)
+	Efeitos.chuva(self, pos, Vector3(0.95, 0.1, 0.65), 2.4)
+	if _molhadas.has(i):
+		return
+	var raiz := Node3D.new()
+	raiz.transform = _base_lote(i)
+	_casas[i].add_child(raiz)
+	var mancha := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(1.9, 1.3)
+	q.orientation = PlaneMesh.FACE_Y
+	mancha.mesh = q
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = Color(0.03, 0.05, 0.07, 0.0)
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.roughness = 0.12
+	mm.metallic_specular = 0.9
+	mancha.material_override = mm
+	mancha.position = Vector3(0, 0.045, 0)
+	mancha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(mancha)
+	create_tween().tween_property(mm, "albedo_color:a", 0.42, 1.8)
+	# poças em lugares fixos do lote
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color("#16232c")
+	pm.roughness = 0.02
+	pm.metallic = 0.3
+	pm.metallic_specular = 1.0
+	for poca: Vector3 in [Vector3(-0.55, 0.05, -0.18), Vector3(0.38, 0.05, 0.22), Vector3(0.12, 0.05, -0.42)]:
+		var c := MeshInstance3D.new()
+		var cil := CylinderMesh.new()
+		cil.top_radius = 0.2
+		cil.bottom_radius = 0.2
+		cil.height = 0.006
+		cil.radial_segments = 10
+		c.mesh = cil
+		c.material_override = pm
+		c.position = poca
+		c.scale = Vector3(0.01, 1, 0.01)
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(c)
+		create_tween().tween_property(c, "scale", Vector3(1.2, 1, 0.75), 1.6).set_delay(0.6)
+	_molhadas[i] = raiz
+
+
+func secar_tudo() -> void:
+	for i in _molhadas:
+		var n: Node3D = _molhadas[i]
+		if is_instance_valid(n):
+			n.queue_free()
+	_molhadas.clear()
+
+
+## A Queimada: fogo, brasa e fumaça na casa.
+func queimar(i: int) -> void:
+	var pos := posicao_da_peca(i)
+	Efeitos.brasas(self, pos, 1.6)
+	Efeitos.faiscas(self, pos, Color("#ff8a3a"), 30)
+	camera.tremer(0.08)
+
+
+## O Desbravar: um vento varre a névoa da casa.
+func varrer_nevoa(i: int) -> void:
+	var pos := posicao_da_peca(i)
+	Efeitos.vento(self, pos - camera.direita_no_chao() * 0.8, camera.direita_no_chao())
+	Efeitos.baforada(self, pos, 1.4)
+
+
+## Brilho e faíscas na cor da edição (Douração, Encanto, Pó de Estrela) e nos ecos.
+func encantar(i: int, cor: Color) -> void:
+	Efeitos.faiscas(self, posicao_da_peca(i), cor, 34)
+	_anel(posicao_da_peca(i) + Vector3(0, 0.1, 0), cor, 0.3, 1.6, 0.5)
+
+
+## Olhos que aparecem na Bruma em volta da ilha, piscam e somem (em lugares e horários fixos).
+var _olhos: Array[Node3D] = []
+
+
+func _criaturas_da_bruma() -> void:
+	var cores := [Color("#ff5a2a"), Color("#ffd23f"), Color("#9fe8ff"), Color("#ff5a2a"), Color("#c8a0ff"),
+		Color("#ffd23f")]
+	for k in 6:
+		var ang := deg_to_rad([28.0, 92.0, 148.0, 207.0, 262.0, 329.0][k])
+		var raio := 9.2 + float(k % 3) * 0.9
+		var par := Node3D.new()
+		par.position = Vector3(cos(ang) * raio, -1.35 - float(k % 2) * 0.5, sin(ang) * raio)
+		par.set_meta("fase", k * 2.7)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(cores[k] * 3.0, 0.0)
+		m.no_depth_test = false
+		for lado in [-1.0, 1.0]:
+			var olho := MeshInstance3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2(0.09, 0.06)
+			olho.mesh = q
+			olho.material_override = m
+			olho.position = Vector3(0, 0, 0)
+			olho.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			par.add_child(olho)
+			olho.set_meta("lado", lado)
+		par.set_meta("mat", m)
+		add_child(par)
+		_olhos.append(par)
+
+
+func _animar_olhos() -> void:
+	var dir := camera.direita_no_chao() if camera else Vector3.RIGHT
+	for par in _olhos:
+		var t := fmod(_t + float(par.get_meta("fase")), 16.0)
+		var a := 0.0
+		if t < 1.2:
+			a = t / 1.2
+		elif t < 4.5:
+			a = 1.0
+		elif t < 5.8:
+			a = 1.0 - (t - 4.5) / 1.3
+		if t > 2.6 and t < 2.75:
+			a = 0.0 # piscou
+		var m: StandardMaterial3D = par.get_meta("mat")
+		m.albedo_color.a = a
+		for olho in par.get_children():
+			(olho as Node3D).position = dir * 0.11 * float(olho.get_meta("lado"))
+
+
 ## A Bruma recua: uma onda de luz varre o tabuleiro e empurra a névoa (GDD, "Especificação de impacto").
 func bruma_recua() -> void:
 	_anel(Vector3(0, 0.15, 0), Color(1.0, 0.86, 0.55, 0.9), 1.0, 16.0, 1.3)
 	var t := create_tween()
-	t.tween_method(func(v: float) -> void: _bruma_alta.set_shader_parameter("clareira", v), 8.6, 15.0, 1.4).set_ease(Tween.EASE_OUT)
-	t.tween_method(func(v: float) -> void: _bruma_alta.set_shader_parameter("clareira", v), 15.0, 8.6, 2.5).set_ease(Tween.EASE_IN_OUT)
+	t.tween_method(_nevoa_forca, 1.0, 0.25, 0.9).set_ease(Tween.EASE_OUT)
+	t.tween_method(_nevoa_forca, 0.25, 1.0, 2.6).set_ease(Tween.EASE_IN_OUT)
 	var t2 := create_tween()
-	t2.tween_method(func(v: float) -> void:
-		_bruma_media.set_shader_parameter("calor", v)
-		_bruma_alta.set_shader_parameter("calor", v), 0.0, 1.0, 0.4)
-	t2.tween_method(func(v: float) -> void:
-		_bruma_media.set_shader_parameter("calor", v)
-		_bruma_alta.set_shader_parameter("calor", v), 1.0, 0.0, 1.6)
+	t2.tween_method(_nevoa_calor, 0.0, 1.0, 0.4)
+	t2.tween_method(_nevoa_calor, 1.0, 0.0, 1.8)
 
 
-## A Bruma avança (falhou o Limiar): a névoa fecha em volta e engole uma casa.
 func bruma_avanca(casa := -1) -> void:
+	# a névoa engrossa e a onda de névoa vem da borda da ilha, fechando sobre a casa que a Bruma vai engolir
+	# (ou varrendo a ilha até o meio, se ela não engole nenhuma); o chão treme
 	var t := create_tween()
-	t.tween_method(func(v: float) -> void: _bruma_alta.set_shader_parameter("clareira", v), 8.6, 6.0, 0.6)
-	t.tween_method(func(v: float) -> void: _bruma_alta.set_shader_parameter("clareira", v), 6.0, 8.6, 1.8)
-	if casa >= 0:
-		_anel(centro_casa(casa) + Vector3(0, 0.1, 0), Color(0.55, 0.45, 0.85, 0.9), 2.0, 0.4, 0.6)
+	t.tween_method(_nevoa_forca, 1.0, 2.3, 0.7)
+	t.tween_method(_nevoa_forca, 2.3, 1.0, 2.6)
+	camera.tremer(0.08)
+	var alvo := centro_casa(casa) if casa >= 0 else Vector3.ZERO
+	Efeitos.onda_de_bruma(self, alvo, 6.6, 0.5 if casa >= 0 else 2.6, 1.2)
+	if casa < 0:
+		await get_tree().create_timer(1.0).timeout
+		return
+	_anel(alvo + Vector3(0, 0.1, 0), Color(0.6, 0.7, 0.78, 0.9), 2.0, 0.4, 0.6)
+	await get_tree().create_timer(1.0).timeout
+	await _desmoronar(casa)
+
+
+## A casa engolida: o terreno treme, racha, afunda e se desfaz em pedaços escuros que a névoa leva. Depois,
+## `mostrar` põe o domo de névoa e o chão morto no lugar.
+func _desmoronar(i: int) -> void:
+	var p: Node3D = _pecas[i]
+	var centro := posicao_da_peca(i)
+	camera.tremer(0.16)
+	Efeitos.rachadura(self, centro)
+	Efeitos.destrocos(self, centro)
+	if p == null or not p.visible:
+		await get_tree().create_timer(0.7).timeout
+		return
+	var orig := p.transform
+	var treme := create_tween()
+	for k in 8:
+		var lado := Vector3(0.05 if k % 2 == 0 else -0.05, 0, 0.03 if k % 3 == 0 else -0.03)
+		treme.tween_property(p, "position", orig.origin + lado, 0.04)
+	var t := create_tween().set_parallel()
+	t.tween_property(p, "position:y", orig.origin.y - 0.9, 0.85).set_delay(0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(p, "scale:y", 0.05, 0.85).set_delay(0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await t.finished
+	treme.kill()
+	p.visible = false
+	p.transform = orig
+
+
+## Multiplica a densidade de todos os volumes da Bruma (1 = normal).
+func _nevoa_forca(f: float) -> void:
+	for k in _nevoas.size():
+		_nevoas[k].set_shader_parameter("densidade", _densidades[k] * f)
+	if ambiente:
+		ambiente.volumetric_fog_density = 0.006 * f
+
+
+## A névoa esquenta (a onda de luz quando a Bruma recua).
+func _nevoa_calor(f: float) -> void:
+	for m in _nevoas:
+		m.set_shader_parameter("brilho", Color(0.55, 0.34, 0.12) * f * 0.6)

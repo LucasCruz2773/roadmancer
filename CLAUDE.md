@@ -21,11 +21,15 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
 ## Projeto Godot
 - Godot: `/Users/mac/Downloads/Godot_mono.app/Contents/MacOS/Godot` (4.7.2). Aseprite:
   `/Applications/Aseprite.app/Contents/MacOS/aseprite`.
-- Cena inicial: `scenes/menu_principal.tscn` (a ilha girando, escolha do Guia). A partida:
+- Cena inicial: `scenes/menu_principal.tscn` (a arte da estrada de cartas, o logo e o menu). A partida:
   `scenes/partida.tscn` (`scripts/partida.gd`). Vitrine das peças: `scenes/vitrine.tscn` (Q/E giram, 1/2/3
   trocam a página, P testa o pop-up).
-- Autoloads: `Entrada` (ações de teclado/controle; modo de teste), `Som` (escada sonora pentatônica e
-  efeitos), `Jogo` (a run atual e o progresso salvo em `user://progresso.cfg`), `MCPRuntime` (plugin MCP).
+- Autoloads: `Entrada` (ações de teclado/controle; modo de teste; tela cheia), `Som` (escada sonora
+  pentatônica e efeitos), `Jogo` (a run atual, o progresso e as opções em `user://progresso.cfg`, a jornada
+  salva em `user://jornada.sav`), `Carregando` (a tela de carregamento: troque de cena com
+  `Carregando.ir_para(cena)` e, na cena nova, chame `Carregando.pronto()` quando o primeiro quadro estiver
+  pronto), `MCPRuntime` (plugin MCP). O boot usa `assets/ui/splash.png` (gerada por
+  `tools/splash_roadmancer.lua`) e o fundo padrão é a noite (`#0a1116`), nunca o cinza do Godot.
 
 ### Regras (scripts/regras, sem tela)
 - `Cartas` (`cartas.gd`): as 40 cartas, 12 amuletos, Constelações, edições e Guias, com os números do GDD.
@@ -36,35 +40,77 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
 - Carta nova: dados em `Cartas.CARTAS`, efeito em `Procissao`, diorama em `Pecas.construir()` e um caso no
   teste. Feitiço novo: dados + `Run.lancar()` + ícone `f_<id>` em `tools/gerar_icones.py`.
 
-### Visual (o pipeline do Last Night Hotel, em diorama isométrico)
-- O mundo 3D renderiza num SubViewport de 640x360 ampliado 3x (pixel art de verdade); a interface é
-  desenhada para 1920x1080. Zoom = tamanho do SubViewport (`partida.SHRINKS`), nunca a escala.
-- Escala única: **24 pixels por metro**. Texturas 32x32 com `uv1_scale` 0,75 (triplanar no mundo); sprites
-  com 1 pixel = 1/24 m. Câmera ortográfica isométrica (`CameraDiorama`: 35° para baixo, gira 90° com Q/E,
-  trava na grade de pixels, desfoque de profundidade nas bordas).
-- Cenário e objetos são 3D low-poly com textura em pixel (`Kit` em `scripts/mundo/kit.gd`); personagens e
-  monstros são sprites 2D iluminados (`SpriteMundo` + `shaders/sprite_mundo.gdshader`, com a profundidade
-  "em pé" para a casa de trás não cortar a cabeça). A carroça é 3D (veículo); boi e escolta são sprites.
-- `Tabuleiro` (`scripts/mundo/tabuleiro.gd`): ilha de pedra flutuando na Bruma (`shaders/bruma.gdshader`),
-  grade 5x5 (16 casas numeradas no laço, a praça da Fogueira no miolo), a estrada na beira de dentro das
-  casas, o lote de cada carta na beira de fora. `Fogueira`: chama em pixel (`shaders/fogo.gdshader`) que
-  mede o Fervor e vira coluna a cada ×Fervor. `Caravana`: anda pelo caminho e reage.
-- `Pecas` (`scripts/mundo/pecas.gd`): o diorama de cada carta, montado no espaço do lote (x de -0,96 a
-  0,96; z de -0,67 a 0,67, a estrada em +z). Cada pedaço vai numa **dobra** (`Kit.dobra`), que se levanta
-  no pop-up da carta (`Tabuleiro.popup`, 0,4 s).
-- A ilustração da carta é o próprio diorama fotografado (`ArteCartas`, 100x60, mostrado 2x na carta).
-- Interface de papel e tinta (`Estilo`): `CartaVisual` (240x360, pixel de 2 px), `Mao`, `HUD`, `Feira`,
-  `Aparo` (o combate: anel que encolhe até o impacto; Espaço apara, W salta).
-- Luz: noite violeta, lua fria, a Fogueira quente com sombra, janelas e lampiões que brilham (glow).
+### Visual (3D com cara de pixel art, em diorama dark fantasy)
+- O mundo 3D renderiza num SubViewport de 640x360 ampliado 3x (pixel de verdade); a interface é desenhada
+  para 1920x1080 com "pixel" de 3 px (cartas: 2 px). Zoom = distância da câmera (`CameraDiorama.aproximar`),
+  nunca o tamanho do pixel. O jogo abre em tela cheia (F11 / Alt+Enter alternam).
+- `CameraDiorama`: perspectiva de lente fechada (30°), 41° para baixo, gira 90° com Q/E, tilt-shift (DOF),
+  `focar()`/`voltar()` (o combate chega perto), `tremer()` e `soco()` (impacto). Pós-processo de contorno de
+  1 pixel em tudo (`shaders/contorno.gdshader`, um quadro preso na câmera).
+- Bruma volumétrica: `Environment` com névoa volumétrica + `FogVolume`s com `shaders/bruma_volume.gdshader`
+  (ruído 3D que anda). Gradação de cor em `Tabuleiro.gradacao()` (noite fria, luz quente).
+- Cenário e objetos: 3D low-poly com textura em pixel (`Kit`, `scripts/mundo/kit.gd`), 24 pixels por metro.
+- **Personagens e monstros: sprites de pixel art** (`SpritePixel`, `scripts/mundo/sprite_pixel.gd`, shader
+  `shaders/sprite_pixel.gdshader`), no jeito do Hotel: o quadro fica de frente para a câmera e em pé sobre os
+  pés, recebe a luz da cena e tem sombra de contato; 1 pixel da folha = 1 pixel do render no zoom normal.
+  Olham para a direita (espelham para a esquerda); `costas_*` é a vista de costas. O que tem alfa 250 na folha
+  (lanternas, viseira, olhos, brasas) brilha sozinho no escuro. Tom dark fantasy: paletas escuras e
+  dessaturadas, o calor só nas luzes (ver docs/DECISOES.md).
+- Os sprites são desenhados em texto, uma letra por pixel, nos geradores `tools/pixel/<nome>.lua` (rode com
+  `aseprite -b --script tools/pixel/<nome>.lua`): saem o `.aseprite` (tags por animação), a folha numa fila
+  (`assets/sprites/<nome>_sheet.png`) e o `.json` (tamanho do quadro, linha dos pés, animações com o tempo de
+  cada quadro). `tools/pixel/base.lua`: paleta, carimbo das peças, contorno de fora, espelho, troca de cor.
+  A Escolta e o cavalo montam os quadros com peças (cabeça, tronco, braços, pernas nas poses do passo); os
+  outros têm cada quadro escrito inteiro. Personagens: escolta, cavalo, mercador; monstros: lobo, goblin,
+  esqueleto, harpia, mímico, dragão, corvo, espantalho; retratos dos guias (`retrato_mira`, `retrato_corvin`,
+  `retrato_morwen`); `carroca2d` (só para a interface). `tools/pixel/prancha.lua` junta imagens ampliadas
+  numa prancha para conferir.
+  Na interface, `SpriteUI` (`scripts/ui/sprite_ui.gd`) toca as mesmas folhas.
+  Bancada: `scenes/testes/teste_sprites.tscn` (a caravana e a fila dos monstros; `-- --captura=<pasta>`,
+  `--fila=lobo,goblin` para escolher).
+- `Tabuleiro` (`scripts/mundo/tabuleiro.gd`): ilha de pedra flutuando na Bruma, grade 5x5 (16 casas no laço,
+  a praça da Fogueira no miolo); número da casa só com o mouse em cima; efeitos de terreno (`efeito_ao_por`,
+  `molhar`, `queimar`, `varrer_nevoa`, `encantar`) e os olhos na Bruma. `bruma_avanca(casa)` (await): a onda
+  de névoa vem da borda da ilha e fecha na casa, o terreno racha, afunda e se desfaz; depois o domo de névoa
+  e o chão morto (bancada: `scenes/testes/teste_bruma.tscn`). `Efeitos` (`efeitos.gd`): rajadas de
+  partículas (folhas, respingos, esporos, pétalas, brasas, chuva, baforada, rachadura, destroços) e a
+  `onda_de_bruma`.
+- `Pecas` (`scripts/mundo/pecas.gd`): o diorama de cada carta, no espaço do lote (x de -0,96 a 0,96; z de
+  -0,67 a 0,67, a estrada em +z), cada pedaço numa **dobra** (`Kit.dobra`) que se levanta no pop-up.
+- `Caravana`: carroça 3D, o cavalo e a escolta (sprites); a escolta segue o rastro da carroça pela estrada.
+  No combate ela vai para um lugar à vista e em cima da ilha (`ir_ao_duelo`) e o duelo fica lado a lado na
+  tela; apara, golpeia e comemora. Nada de comitiva andando junto (a equipe tirou: saía do mapa).
+- `Barraca`: a barraca do Mercador Errante (a Feira no mundo).
+- A ilustração da carta é o próprio diorama fotografado (`ArteCartas`, 104x75, mostrado 2x na carta).
+- Interface (`Estilo`): as molduras do kit desenhado à mão (abaixo), pergaminho onde se lê. `CartaVisual`
+  (tarô com marcadores em ícone de `Cartas.MARCAS`; flutua, inclina, vira, arrasta; o verso é o selo da
+  lanterna), `Mao` (leque, baralho no canto, dica da carta), `HUD` (lanternas penduradas, a bolsa de Ouro,
+  barra do Limiar com a prévia, os amuletos em slots), `Feira` (varal, bandeja, balão do mercador), `Aparo`
+  (anel que encolhe; Espaço apara, W salta), `Tutorial` (a Mira com o retrato em pixel art e a seta).
+- Logo: `assets/ui/logo.aseprite` (camadas e tag "loop"), gerado por `tools/logo_roadmancer.lua`: letras de
+  ouro simples e o O de ROAD é uma lanterna acesa; o menu toca `logo_sheet.png` (8 quadros de 100 ms) em 6x.
+- Interface "livro de fantasia" em pixel art, sem cara de IA: o kit de molduras desenhado à mão
+  (`tools/pixel/molduras.lua` → `assets/ui/molduras`: placa de madeira com ferro e ouro, pergaminho, botões
+  de couro, a dica do mouse, páginas e capa do livro escuro, fita, o verso das cartas) entra por
+  `Estilo.kit()`, `Estilo.moldura()` e `Estilo.botao()`. `Painel` (`scripts/ui/painel.gd`): as peças das telas
+  escuras (títulos de ouro, entradas do menu, chave, régua). O tema global (`assets/ui/tema.tres`, feito por
+  `tools/gerar_tema.gd`) põe a fonte de pixel e a dica do mouse em pergaminho.
+- Tela de início: `ArteInicio` (a arte pintada em código: a estrada de cartas até Lume, a caravana no morro,
+  a torre com a lua e os corvos; lembra o jogo sem ser um print dele), o logo e o menu no meio (JOGAR,
+  CONTINUAR, DIÁRIO, GRIMÓRIO, OPÇÕES, SAIR). Telas: `EscolhaGuia` (retratos, habilidade, baralho inicial),
+  `Diario` (recordes, desbloqueios com quanto falta, a jornada salva), `TelaOpcoes`, e o `Grimorio` — o único
+  livro (`Livro`, escuro: velino e couro negro), com todas as cartas por tipo (as trancadas de costas, com o
+  que libera) e os amuletos.
 
 ### Ferramentas (tools/)
 - `python3 tools/gerar_texturas.py` (texturas), `gerar_fonte.py` (fontes pixel, com minúsculas e acentos;
-  tamanhos múltiplos de 10), `gerar_icones.py` (ícones 16x16 da interface, amuletos e feitiços),
+  tamanhos múltiplos de 10), `gerar_icones.py` (ícones 16x16 da interface e dos marcadores),
+  `gerar_icones_detalhados.py` (24x24: os amuletos `amuleto_<id>` e os feitiços `f_<id>`),
+  `gerar_marcadores.py` (os marcadores das cartas: silhueta com contorno e sombra automáticos),
   `gerar_audio.py` (notas da escada sonora e efeitos). Todos aceitam nomes para gerar só alguns.
-- Sprites: `aseprite -b --script tools/escolta_sprite.lua` (também `boi_sprite.lua`, `lobo_sprite.lua`,
-  `goblin_sprite.lua`); geram `assets/sprites/<nome>.aseprite` e `<nome>_sheet.png`. Montagem comum em
-  `tools/sprite_comum.lua` (peças desenhadas em texto, quadros e tags).
-- Arquivo novo de textura, som ou sprite: `Godot --headless --import --path .` antes de testar.
+- Logo: `aseprite -b --script tools/logo_roadmancer.lua` (gera `.aseprite`, a folha e um `.gif`).
+- Arquivo novo de textura, som ou ícone: `Godot --headless --import --path .` antes de testar.
+- Pendências pedidas pela equipe: `docs/PENDENCIAS.md`.
 
 ### Testes
 - Regras: `Godot --headless --path . -s tests/teste_regras.gd` (o exemplo do GDD tem que dar 756 com os
@@ -73,4 +119,7 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
   --aparo=0.45 --guia=mira`.
 - Prints automáticos (janela pequena no canto, sem foco, sem som):
   `Godot --path . --audio-driver Dummy res://scenes/partida.tscn -- --captura=<pasta>` (Etapa 1 com
-  Tríade, Feira, Etapa 2 com o aparo no Covil); também `menu_principal.tscn` e `vitrine.tscn`.
+  Tríade, Feira, Etapa 2 com o aparo no Covil); também `menu_principal.tscn` (menu e opções),
+  `vitrine.tscn`, `testes/teste_sprites.tscn` e `testes/teste_carregando.tscn`.
+- Mouse de verdade (arrastar carta, clicar carta e casa, desfazer):
+  `Godot --path . --audio-driver Dummy res://scenes/partida.tscn -- --captura=<pasta> --teste-mouse`.

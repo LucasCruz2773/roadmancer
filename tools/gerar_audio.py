@@ -293,11 +293,18 @@ def coro():
 
 
 def bruma_recua():
+    """Coro que abre e um brilho de sinos subindo (sem vento: a equipe pediu tirar o chiado de fundo)."""
     seg = 1.9
     n = int(seg * SR)
-    vento = mul(passa_baixa(passa_alta(ruido(n, 18), 300), 1400), env(n, 0.5, 0.8, 0.2, soltar=0.5))
     pad = coro() + silencio(seg - 1.0)
-    return mix([0.8 * v for v in vento], [0.7 * v for v in pad[:n]])
+    brilho = silencio(seg)
+    for k, f in enumerate([DO4 * 2, DO4 * 2.52, DO4 * 3, DO4 * 4]):
+        nota = parciais(f, 0.9, [(1.0, 0.5, 0.35), (2.76, 0.12, 0.15)])
+        ini = int((0.25 + k * 0.12) * SR)
+        for i, v in enumerate(nota):
+            if ini + i < n:
+                brilho[ini + i] += v
+    return mix([0.8 * v for v in pad[:n]], [0.5 * v for v in brilho])
 
 
 def moeda():
@@ -353,26 +360,6 @@ def salto():
     return mul(sobe, env(n, 0.01, 0.12))
 
 
-# ---------------------------------------------------------------- ambiente
-
-def bruma():
-    """Vento baixo e um bordão grave (lá e mi), em laço de 8 s sem emenda."""
-    seg = 8.0
-    n = int(seg * SR)
-    vento = passa_baixa(passa_alta(ruido(n + SR, 21), 120), 700)
-    onda = [0.6 + 0.4 * math.sin(2 * math.pi * (i / n) * 2) for i in range(n + SR)]
-    vento = mul(vento, onda)
-    bordao = mix(tom(110.0, seg + 1), [0.6 * v for v in tom(164.81, seg + 1)], [0.25 * v for v in tom(220.5, seg + 1)])
-    x = mix([1.4 * v for v in vento], [0.18 * v for v in bordao])
-    # emenda: o último segundo se mistura ao começo
-    r = x[:n]
-    m = SR
-    for i in range(m):
-        a = i / m
-        r[i] = r[i] * a + x[n + i] * (1 - a)
-    return r
-
-
 NOTAS = {"flauta": flauta, "alaude": alaude, "tambor": tambor, "harpa": harpa, "sino": sino}
 EFEITOS = {
     "carta_voa": carta_voa, "carta_bate": carta_bate, "popup": popup, "gongo": gongo, "sopro_fogo": sopro_fogo,
@@ -381,7 +368,7 @@ EFEITOS = {
     "lanterna_apaga": lanterna_apaga, "ui_clique": ui_clique, "ui_passa": ui_passa, "devora": devora,
     "salto": salto,
 }
-AMBIENTES = {"bruma": bruma}
+AMBIENTES = {}  # sem som de fundo por enquanto (o vento saiu a pedido da equipe)
 
 if __name__ == "__main__":
     nomes = sys.argv[1:]
