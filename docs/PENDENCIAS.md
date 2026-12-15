@@ -19,6 +19,16 @@ O que a equipe pediu e ainda não foi feito. Quem pegar um item, risca aqui e an
 ## Ideias que ficaram para a próxima (rodada 2)
 
 - [ ] Sons para os efeitos novos: chuva, braseiro, sino do mercador, monstro saindo da névoa.
-- [ ] Bonecos para os eventos (revoada de corvos, o Espantalho Faminto) e mais criaturas passando na Bruma.
+- [x] Sprites para os eventos (revoada de corvos, o Espantalho Faminto). Falta: criaturas passando na Bruma.
 - [ ] Opções com controles no estilo do jogo (os interruptores ainda são os do Godot).
 - [ ] Testar a sensação do aparo com o boneco 3D em mãos de gente (o tempo do bote de cada monstro).
+
+## Rodada 3 (pedidos de 14 e 15/dez)
+- [x] Personagens e monstros em pixel art detalhada no tom dark fantasy, animados (Escolta e cavalo preto).
+- [x] Nomes dos guias que não sejam brasileiros (Corvin, Morwen) e retratos novos.
+- [x] Comitiva que acompanha a caravana (Taverna, Recrutamento, Caçada).
+- [ ] Combos de terreno que somem unidades à caravana (avaliar balanceamento antes).
+- [x] Menus em estilo livro, escolha do guia rica, Grimório, dicas do mouse no estilo do jogo.
+- [x] Tela de carregamento sem estrada moderna nem cartas soltas; verso das cartas com a identidade nova.
+- [x] Amuletos e feitiços com mais detalhe. Os marcadores pequenos das cartas continuam em 16x16.
+- [ ] O guia sentado na boleia da carroça (sprite pequeno de cada guia).

@@ -65,7 +65,7 @@ no teste (`tests/teste_regras.gd`).
   mesma arte, e cada peça nova já ganha a carta pronta.
 - **Rodada 2 (14/12/2026): tudo é 3D, com cara de pixel art.** Cenário, construções, carroça, personagens e
   monstros são modelos 3D low-poly renderizados pequenos (640x360, ampliados 3x), com contorno de 1 pixel
-  (pós-processo `shaders/contorno.gdshader`) e luz em faixas (toon). Os personagens (`Boneco`) são esqueletos
+  (pós-processo `shaders/contorno.gdshader`) e luz em faixas (toon). Os personagens (`Boneco`, trocados por sprites de pixel art na Rodada 3) eram esqueletos
   de juntas animados **pose a pose** (antecipação, golpe, assentamento), em **degraus de 15 quadros por
   segundo**, o mesmo truque do Dead Cells (modelos 3D animados que aparecem como pixel art). Por quê: a câmera
   gira e chega perto (sprites precisariam de 4 a 8 direções por animação), a luz da Fogueira e das lanternas
@@ -127,3 +127,46 @@ no teste (`tests/teste_regras.gd`).
   monstro); sons para os efeitos novos (chuva, braseiro, sino do mercador).
 - Balanceamento com o simulador: com um robô simples (45% de aparos perfeitos), quase todos passam das
   Etapas 1 a 4, a Etapa 5 fica perto do Limiar e o Guardião vence em ~20% das jornadas.
+
+## Rodada 3 (dez/2026): dark fantasy de verdade nos personagens, comitiva e interface de livro
+
+**Personagens e monstros em sprite de pixel art (não mais bonecos 3D).** O cenário continua 3D; quem tem
+corpo é sprite desenhado à mão, em pé no mundo, do jeito do Hotel da Última Noite. Pesquisa de referência:
+paletas escuras e dessaturadas (o calor só nas luzes: lanterna, brasa, olhos), silhuetas fortes (capuz,
+capa esfarrapada, lâmina), sombreado com luz de cima à esquerda, contorno escuro; animação pose a pose
+(passo de 6 quadros: contato, baixo, passagem; ataque com preparação, rastro da lâmina e o golpe que fica;
+respiração de 1 pixel; a capa atrasada no balanço).
+- A **Escolta** (quem anda com a caravana e apara nos Covis) é um cavaleiro de capuz fundo sobre o elmo de
+  viseira em T (só o brilho da lanterna aparece lá dentro), tabardo cor de sangue seco, capa e manto
+  esfarrapados cor de ardósia, escudo de madeira escura com a chama pálida e a lanterna na cintura. Não é o
+  guia escolhido no menu: o guia conduz a jornada (habilidade e baralho); a escolta é a força da caravana.
+- O **cavalo** é preto, de tração (coleira, hames de latão, a lanterna pendurada), olho pálido.
+- Monstros: lobo da Bruma (olhos azuis pálidos), goblin (verde-oliva apagado, olho amarelo), esqueleto
+  (elmo cônico enferrujado, olhos azuis), harpia (pele de cadáver, asas negras, olhos vermelhos), mímico
+  (baú de cintas de ferro, a bocarra e os olhos lá dentro), dragão (serpe negra e cor de sangue, brasas no
+  peito), corvo, espantalho na estaca (olhos laranja). O Mercador Errante (casaco cor de ameixa, chapéu de
+  aba larga, monóculo, lanterna).
+- O que brilha no escuro vai com alfa 250 na folha e o shader acende sozinho (não depende da luz da cena).
+- A carroça cresceu (escala 3) para ficar na proporção dos sprites.
+
+**Comitiva.** Cada ponto de Escolta além da base vira gente andando atrás da carroça, seguindo a estrada
+pelo rastro (nada muda nas regras): o mercenário de cada Taverna na estrada (até 2), os recrutas do
+Recrutamento na Etapa (até 4), o caçador com o cão de cada Caçada (até 2). No combate, o duelo fica lado a
+lado na tela (o monstro do lado do Covil). Ideia para depois: combos de terreno que somem unidades.
+
+**Guias renomeados.** Os nomes não precisam ser brasileiros: Bento virou **Corvin, o Mercador** (o corvo no
+ombro), Sálvia virou **Morwen, a Druida**; Mira fica. Ids `corvin` e `morwen`; jornadas e desbloqueios
+salvos com os nomes antigos continuam valendo (`Run.GUIAS_ANTIGAS`, `Jogo.carregar`).
+
+**Interface de livro de fantasia, sem cara de IA.** Molduras desenhadas à mão em pixel de 3 px (madeira
+escura com ferro e rebite de ouro nos painéis, pergaminho com borda queimada onde se lê, botões de couro com
+cantoneira de ferro, dica do mouse num retalho de pergaminho). Os menus são um livro aberto: o Diário da
+Jornada (com a caravana desenhada andando na página), a escolha do guia (retrato, habilidade, baralho
+inicial; o trancado em silhueta com o que falta), opções e controles, e o **Grimório** (todas as cartas
+por tipo, as trancadas em silhueta com o que libera, e os amuletos). Sem cartas soltas flutuando na tela
+de início. A página vira de verdade (a folha passa pela lombada).
+**Tela de carregamento**: a caravana atravessa a noite (montanhas, morros com árvores secas e o chão em
+camadas que correm), a lua, a Bruma em faixas; o progresso é uma fileira de lanternas que acendem. Nada de
+estrada moderna com faixa.
+**Verso das cartas**: couro de noite gravado, filete de ouro e o selo da lanterna acesa sobre a Bruma.
+**Amuletos e feitiços** redesenhados em 24x24, com mais tons (os amuletos em slots de ferro).

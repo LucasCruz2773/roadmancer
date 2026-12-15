@@ -181,7 +181,7 @@ func _amuleto(k: int) -> Control:
 	b.position = Vector2(30 + k * 220, 36)
 	b.size = Vector2(190, 240)
 	b.custom_minimum_size = b.size
-	b.tooltip_text = "%s (%s): %s" % [d["nome"], Cartas.NOME_RARIDADE[d["rar"]], d["texto"]]
+	b.tooltip_text = "%s  (%s)\n%s" % [String(d["nome"]).to_upper(), Cartas.NOME_RARIDADE[d["rar"]], d["texto"]]
 	var medalha := Medalha.new()
 	medalha.id = id
 	medalha.cor = Cartas.COR_RARIDADE[d["rar"]]
@@ -480,9 +480,12 @@ class Medalha extends Control:
 		draw_circle(c, 56.0, Estilo.UI_CONTORNO)
 		draw_circle(c, 52.0, cor.darkened(0.2))
 		draw_circle(c, 46.0, Color("#1b1622"))
-		var tex := CartaVisual.icone(id)
+		var tex := CartaVisual.icone("amuleto_" + id)
+		if tex == null:
+			tex = CartaVisual.icone(id)
 		if tex:
-			draw_texture_rect(tex, Rect2(c - Vector2(40, 40), Vector2(80, 80)), false)
+			var lado := float(tex.get_width()) * 3.0
+			draw_texture_rect(tex, Rect2(c - Vector2(lado, lado) * 0.5, Vector2(lado, lado)), false)
 
 
 ## O balão de fala do mercador, preso na cabeça dele (a posição vem do mundo 3D a cada quadro).

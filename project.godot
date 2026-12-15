@@ -44,6 +44,7 @@ enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")
 
 [gui]
 
+theme/custom="res://assets/ui/tema.tres"
 theme/default_font_antialiasing=0
 
 [physics]

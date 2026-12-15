@@ -23,6 +23,7 @@ var roteiro: Array = []
 var ultimo_resultado: Array = []
 
 var _monstro: SpritePixel
+var _duelo := Vector3.INF ## onde a escolta fica no duelo (ela ainda está indo para lá)
 var _bando: Array[SpritePixel] = [] ## os outros corvos da revoada
 var _anel: MeshInstance3D
 var _mat_anel: StandardMaterial3D
@@ -220,7 +221,7 @@ func _tremer() -> void:
 
 ## A câmera chega perto da briga: o meio entre a escolta e o monstro (ou a caravana, nos eventos).
 func _enquadrar(car: Caravana) -> void:
-	var centro := car.posicao_escolta()
+	var centro := _duelo if _duelo != Vector3.INF else car.posicao_escolta()
 	if _monstro:
 		centro = centro.lerp(_monstro.global_position, 0.5)
 	tabuleiro.camera.focar(centro + Vector3(0, 0.5, 0), 12.5 if _monstro == null or _monstro.nome != "dragao" else 15.0)
@@ -270,7 +271,8 @@ func _mostrar_monstro(c: Dictionary) -> void:
 	_monstro = SpritePixel.criar(tipo)
 	tabuleiro.add_child(_monstro)
 	var i: int = c["casa"]
-	var esc := tabuleiro.caravana.posicao_escolta()
+	var esc := tabuleiro.caravana.ir_ao_duelo()
+	_duelo = esc
 	var fora := tabuleiro.posicao_da_peca(i) - tabuleiro.ponto_estrada(i)
 	fora.y = 0.0
 	var ao_longo := tabuleiro.caravana.direcao

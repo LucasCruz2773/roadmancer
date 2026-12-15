@@ -233,10 +233,12 @@ func atualizar(r: Run) -> void:
 		c.queue_free()
 	for a in r.amuletos:
 		var moldura := PanelContainer.new()
-		moldura.add_theme_stylebox_override("panel", Estilo.moldura(Estilo.UI_NOITE_2, true, 9))
-		moldura.tooltip_text = "%s: %s" % [Cartas.AMULETOS[a]["nome"], Cartas.AMULETOS[a]["texto"]]
-		moldura.add_child(Estilo.icone(a, 48))
+		moldura.add_theme_stylebox_override("panel", Estilo.kit("placa_simples", 6))
+		moldura.tooltip_text = "%s\n%s" % [String(Cartas.AMULETOS[a]["nome"]).to_upper(), Cartas.AMULETOS[a]["texto"]]
+		moldura.add_child(Estilo.icone("amuleto_" + a, 72))
 		_amuletos.add_child(moldura)
+	# os slots crescem para a esquerda a partir da borda da direita
+	_amuletos.position.x = 1892.0 - r.amuletos.size() * 110.0
 	botao_redesenhar.disabled = not r.pode_redesenhar()
 	_contador(botao_redesenhar, r.redesenhos)
 	botao_habilidade.visible = r.guia == "mira" and _tracando

@@ -242,6 +242,23 @@ func posicao_escolta() -> Vector3:
 	return escolta.global_position
 
 
+## O combate começa: a escolta sai de trás da carroça e vai para o lado da caravana que dá para a câmera,
+## para o duelo não ficar escondido atrás da carroça e do cavalo. Devolve onde ela fica.
+func ir_ao_duelo() -> Vector3:
+	_encarando = true
+	_repouso = "guarda"
+	var cam := get_viewport().get_camera_3d()
+	var para_camera := Vector3.BACK
+	if cam:
+		para_camera = cam.global_position - global_position
+		para_camera.y = 0.0
+		para_camera = para_camera.normalized()
+	var alvo := global_position + para_camera * 1.9
+	escolta.create_tween().tween_property(escolta, "global_position", alvo, 0.22).set_trans(Tween.TRANS_SINE)
+	escolta.tocar("anda")
+	return alvo
+
+
 # ======================================================================
 # a comitiva
 # ======================================================================
@@ -338,7 +355,8 @@ func _seguir() -> void:
 		return
 	if not _encarando:
 		var r := _atras(ATRAS_ESCOLTA)
-		escolta.position = Vector3(r[0]) - global_position
+		# volta para a fila devagar (depois do duelo ela vem andando, não pula)
+		escolta.position = escolta.position.lerp(Vector3(r[0]) - global_position, 0.2)
 		escolta.virar_para(r[1])
 	var k := 0
 	var caes: Array = _comitiva.get("cao", [])

@@ -425,39 +425,14 @@ func _arte_feitico(cor: Color) -> void:
 		draw_texture_rect(_icone_feitico, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false)
 
 
-## O verso: azul-noite com a borda de ouro e o símbolo do jogo (a estrada que some na direção da lanterna).
+## O verso: couro de noite gravado, filete de ouro e o selo da lanterna acesa sobre a Bruma
+## (tools/pixel/molduras.lua, assets/ui/molduras/verso_carta.png, mostrado em 2x). A luz da lanterna pulsa.
+const VERSO := preload("res://assets/ui/molduras/verso_carta.png")
+
+
 func _verso() -> void:
-	_borda_de_ouro(Color("#3a4a6a"))
-	var r := Rect2(16, 16, 208, 328)
-	draw_rect(r, Color("#101826"))
-	for k in 6:
-		draw_rect(Rect2(r.position.x, r.position.y + r.size.y - (k + 1) * 30, r.size.x, 30),
-			Color("#101826").lightened(0.02 * k))
-	# estrelas fixas
-	for k in 14:
-		var p := r.position + Vector2(fmod(k * 71.0 + 17.0, r.size.x - 6), fmod(k * 37.0 + 11.0, r.size.y * 0.45))
-		draw_rect(Rect2(p, Vector2(2, 2)), Color(1, 0.95, 0.8, 0.5 + 0.5 * absf(sin(_t + k))))
-	# a estrada em perspectiva, sumindo no horizonte
-	var c := Vector2(120, 196)
-	var estrada := PackedVector2Array([Vector2(52, 344), Vector2(188, 344), Vector2(128, c.y), Vector2(112, c.y)])
-	draw_colored_polygon(estrada, Color("#5b4632"))
-	for k in 5:
-		var t0 := float(k) / 5.0
-		var y0 := lerpf(340.0, c.y + 6, t0)
-		var h := lerpf(16.0, 3.0, t0)
-		draw_rect(Rect2(118 + (1.0 - t0) * 0.0, y0 - h, 4, h * 0.6), Color("#e0c88a"))
-	# a lanterna no fim da estrada
-	draw_circle(c + Vector2(0, -20), 30.0, Color(1.0, 0.75, 0.35, 0.12))
-	draw_circle(c + Vector2(0, -20), 18.0, Color(1.0, 0.8, 0.4, 0.2))
-	draw_rect(Rect2(c + Vector2(-8, -34), Vector2(16, 22)), Color("#0c0a10"))
-	draw_rect(Rect2(c + Vector2(-6, -32), Vector2(12, 18)), Color("#ffcf6a"))
-	draw_rect(Rect2(c + Vector2(-2, -28), Vector2(4, 10)), Color("#fff6d8"))
-	draw_rect(Rect2(c + Vector2(-10, -36), Vector2(20, 4)), OURO)
-	draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 4)), OURO)
-	# moldura interna e losango no alto
-	_moldura(r, 2, OURO_ESCURO)
-	var jc := Vector2(120, 60)
-	for k in 3:
-		var s := 26.0 - k * 8.0
-		var losango := PackedVector2Array([jc + Vector2(0, -s), jc + Vector2(s, 0), jc + Vector2(0, s), jc + Vector2(-s, 0)])
-		draw_colored_polygon(losango, [OURO_ESCURO, OURO, OURO_CLARO][k])
+	draw_texture_rect(VERSO, Rect2(Vector2.ZERO, TAM), false)
+	var c := Vector2(120, 184)
+	var a := 0.10 + 0.05 * sin(_t * 2.2)
+	draw_circle(c, 34.0, Color(1.0, 0.78, 0.38, a * 0.6))
+	draw_circle(c, 20.0, Color(1.0, 0.85, 0.5, a))

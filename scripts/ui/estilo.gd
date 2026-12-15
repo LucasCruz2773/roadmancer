@@ -77,42 +77,48 @@ static func rotulo_sombra(texto: String, tamanho := F_NORMAL, cor := LUZ, grosso
 	return l
 
 
-static var _molduras := {}
+## O kit de molduras desenhado à mão (tools/pixel/molduras.lua, assets/ui/molduras): nome -> [margem das 9
+## partes, grossura da borda] em pixels da arte (a imagem _3x já vem ampliada para o pixel de 3 px).
+const KIT := {
+	"placa": [8, 7], "placa_simples": [4, 4], "pergaminho": [5, 4], "botao": [6, 4], "botao_sobre": [6, 4],
+	"botao_apertado": [6, 4], "botao_desligado": [6, 4], "dica": [3, 3], "pagina_esq": [4, 3], "pagina_dir": [4, 3],
+	"capa": [10, 6],
+}
+static var _kit := {}
 
 
-## Moldura de 9 partes desenhada em pixels de 3 px: contorno escuro, filete de ouro (claro em cima e à
-## esquerda, escuro embaixo e à direita), outro contorno e o fundo; rebites de ouro nos cantos.
-## `ouro` falso: só o contorno (caixas pequenas). Guardada por combinação (cria uma vez).
-static func moldura(fundo := UI_NOITE, ouro := true, margem := 18) -> StyleBoxTexture:
-	var chave := "%s_%s_%d" % [fundo.to_html(), ouro, margem]
-	if _molduras.has(chave):
-		return _molduras[chave]
-	var n := 12
-	var img := Image.create(n * 3, n * 3, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var borda := mini(mini(x, y), mini(n - 1 - x, n - 1 - y))
-			var c := fundo
-			if borda == 0:
-				c = UI_CONTORNO
-			elif borda == 1:
-				c = (UI_OURO_CLARO if (x == 1 or y == 1) and not (x == n - 2 or y == n - 2) else UI_OURO_ESCURO) if ouro \
-					else fundo.darkened(0.35)
-			elif borda == 2 and ouro:
-				c = UI_CONTORNO
-			if ouro and (x == 3 or x == n - 4) and (y == 3 or y == n - 4):
-				c = UI_OURO
-			img.fill_rect(Rect2i(x * 3, y * 3, 3, 3), c)
+## Uma moldura do kit em 9 partes: os cantos ficam, as bordas e o meio se repetem (a textura não estica).
+## `cor` tinge a peça inteira (a placa cor de brasa do PARTIR, o roxo dos amuletos).
+static func kit(nome: String, margem := 18.0, cor := Color.WHITE) -> StyleBoxTexture:
+	var chave := "%s_%s_%s" % [nome, margem, cor.to_html()]
+	if _kit.has(chave):
+		return _kit[chave]
 	var s := StyleBoxTexture.new()
-	s.texture = ImageTexture.create_from_image(img)
+	s.texture = load("res://assets/ui/molduras/%s_3x.png" % nome)
+	var dados: Array = KIT[nome]
 	for lado in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		s.set_texture_margin(lado, 15)
-	s.content_margin_left = margem
-	s.content_margin_right = margem
-	s.content_margin_top = margem * 0.7
-	s.content_margin_bottom = margem * 0.7
-	_molduras[chave] = s
+		s.set_texture_margin(lado, int(dados[0]) * 3)
+	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	s.modulate_color = cor
+	var borda := float(dados[1]) * 3.0 + 3.0
+	s.content_margin_left = maxf(margem, borda)
+	s.content_margin_right = maxf(margem, borda)
+	s.content_margin_top = maxf(margem * 0.7, borda)
+	s.content_margin_bottom = maxf(margem * 0.7, borda)
+	_kit[chave] = s
 	return s
+
+
+## As molduras da interface: no claro, pergaminho; no escuro, a placa de madeira com moldura de ferro e
+## filete de ouro (`ouro` falso: só o ferro, para caixas pequenas). Outras cores tingem a placa de leve.
+static func moldura(fundo := UI_NOITE, ouro := true, margem := 18) -> StyleBoxTexture:
+	var claro := fundo.get_luminance() > 0.5
+	var nome := "pergaminho" if claro else ("placa" if ouro else "placa_simples")
+	var cor := Color.WHITE
+	if not claro and fundo.to_html(false) not in [UI_NOITE.to_html(false), UI_NOITE_2.to_html(false), NOITE.to_html(false)]:
+		cor = Color.WHITE.lerp(fundo.lightened(0.55), 0.45)
+	return kit(nome, margem, cor)
 
 
 ## Caixa de pergaminho com moldura de ouro gasto (os painéis onde se lê).
@@ -131,15 +137,16 @@ static func painel(fundo := PAPEL, borda := TINTA, margem := 18) -> PanelContain
 	return p
 
 
-## Botão de placa escura com filete de ouro; com `cor_fundo`, a placa puxa para essa cor (o PARTIR, que
-## arde em brasa). Passa o mouse: clareia e o texto fica dourado; apertado: afunda.
+## Botão de couro com cantoneiras de ferro e filete de ouro (o kit de molduras); com `cor_fundo`, o couro
+## puxa para essa cor (o PARTIR, que arde em brasa). Passa o mouse: o ouro acende e o texto fica dourado;
+## apertado: afunda.
 static func botao(texto: String, tamanho := F_NORMAL, cor_fundo := Color.TRANSPARENT) -> Button:
 	var b := Button.new()
 	b.text = texto
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", negrito())
 	b.add_theme_font_size_override("font_size", tamanho)
-	var base := UI_NOITE_2 if cor_fundo.a == 0.0 else cor_fundo.darkened(0.62).lerp(BRASA, 0.35)
+	var tinta := Color.WHITE if cor_fundo.a == 0.0 else Color.WHITE.lerp(cor_fundo.lightened(0.3), 0.4)
 	b.add_theme_color_override("font_color", PERGAMINHO)
 	b.add_theme_color_override("font_hover_color", UI_OURO_CLARO)
 	b.add_theme_color_override("font_pressed_color", UI_OURO)
@@ -148,10 +155,10 @@ static func botao(texto: String, tamanho := F_NORMAL, cor_fundo := Color.TRANSPA
 	b.add_theme_color_override("font_shadow_color", UI_CONTORNO)
 	b.add_theme_constant_override("shadow_offset_x", 3)
 	b.add_theme_constant_override("shadow_offset_y", 3)
-	b.add_theme_stylebox_override("normal", moldura(base, true, 22))
-	b.add_theme_stylebox_override("hover", moldura(base.lightened(0.16), true, 22))
-	b.add_theme_stylebox_override("pressed", moldura(base.darkened(0.25), true, 22))
-	b.add_theme_stylebox_override("disabled", moldura(UI_NOITE.darkened(0.2), false, 22))
+	b.add_theme_stylebox_override("normal", kit("botao", 22, tinta))
+	b.add_theme_stylebox_override("hover", kit("botao_sobre", 22, tinta))
+	b.add_theme_stylebox_override("pressed", kit("botao_apertado", 22, tinta))
+	b.add_theme_stylebox_override("disabled", kit("botao_desligado", 22))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.mouse_entered.connect(func() -> void:
 		if not b.disabled:
