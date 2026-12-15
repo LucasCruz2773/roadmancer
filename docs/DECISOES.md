@@ -184,3 +184,13 @@ estrada moderna com faixa.
 - **A Bruma avança de verdade**: quando a Luz não chega ao Limiar, a névoa engrossa, uma onda de névoa vem
   da borda da ilha e fecha na casa que a Bruma engole; o terreno treme, racha, afunda e se desfaz em pedaços
   escuros; fica o chão morto embaixo do domo de névoa. O mesmo no Espantalho Faminto.
+
+### A arte da equipe (15/12)
+A IAVANA trouxe os sprites e os bustos que a equipe fez (em `arte/`): o Cavaleiro de Cinzas (a Escolta, com
+o penacho vermelho e a fenda do elmo acesa), o cavalo negro de crina pálida, lobo, goblin, esqueleto,
+harpia, baú mímico, dragão vermelho, corvo, espantalho e **o pato mercador** (o Mercador Errante da Feira é um
+pato com mochila e lanterna), mais os bustos animados de Mira, Corvin e Morwen. Eles substituem os sprites
+desenhados antes e **são a referência de estilo para todos os outros** (personagens e monstros novos seguem
+esse traço: pixel grosso, contorno escuro em degraus, 3 valores por material, sombra azul-marinho, luz de
+lua nas bordas, olhos pequenos e acesos). Têm vista de frente e de costas: o jogo usa a de costas quando a
+figura anda para longe e a de frente quando vem direto para a câmera (o mercador fica de frente na barraca).

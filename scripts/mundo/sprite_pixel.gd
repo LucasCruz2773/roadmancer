@@ -6,7 +6,9 @@ extends Node3D
 ##
 ## A folha é uma fila de quadros; o .json ao lado diz o tamanho do quadro, a linha dos pés e onde começa cada
 ## animação ("nome": [primeiro quadro, quantos, ms]). O desenho olha para a direita da tela; para a esquerda,
-## espelha. Animações com o prefixo "costas_" são a vista de costas (quando anda para longe da câmera).
+## espelha. Animações com o prefixo "costas_" são a vista de costas (quando anda para longe da câmera) e com
+## "frente_", a vista de frente (quando vem direto para a câmera). As folhas vêm da arte da equipe
+## (arte/, importada por tools/pixel/importar.lua).
 ## Escala: 1 pixel da folha = 1 pixel do render no zoom normal do tabuleiro (PIXEL metros).
 
 signal animacao_terminou(nome: String)
@@ -18,6 +20,7 @@ var nome := ""
 var anims := {}
 var anim := ""
 var costas := false
+var de_frente := false
 var espelhado := false
 var _w := 48
 var _h := 48
@@ -103,6 +106,8 @@ func tocar(p_anim: String, laco := true, depois := "") -> void:
 	var real := p_anim
 	if costas and anims.has("costas_" + p_anim):
 		real = "costas_" + p_anim
+	elif de_frente and anims.has("frente_" + p_anim):
+		real = "frente_" + p_anim
 	if not anims.has(real):
 		return
 	if real == anim and laco and _laco:
@@ -141,12 +146,22 @@ func virar_para(dir: Vector3) -> void:
 	var dz := dir.dot(frente.normalized())
 	espelhado = dx < 0.0
 	_mat.set_shader_parameter("espelhar", espelhado)
+	# de costas quando vai para longe (até na diagonal); de frente só quando vem quase reto para a câmera
 	var nova_costas := dz > 0.15 and _tem_costas()
-	if nova_costas != costas:
+	var nova_frente := dz < -0.8 and _tem_frente()
+	if nova_costas != costas or nova_frente != de_frente:
 		costas = nova_costas
-		var base := anim.trim_prefix("costas_")
+		de_frente = nova_frente
+		var base := anim.trim_prefix("costas_").trim_prefix("frente_")
 		anim = ""
 		tocar(base if base != "" else "parado", _laco, _depois)
+
+
+func _tem_frente() -> bool:
+	for a in anims:
+		if String(a).begins_with("frente_"):
+			return true
+	return false
 
 
 func _tem_costas() -> bool:

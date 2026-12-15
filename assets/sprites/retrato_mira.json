@@ -1,1 +1,1 @@
-{"w": 48, "h": 48, "pes": 48, "quadros": 2, "anims": {"parado": [0, 2, [2600, 140]]}}
+{"w": 64, "h": 64, "pes": 64, "quadros": 33, "anims": {"parado": [0, 32, 100.0], "trancada": [32, 1, 1000]}}

@@ -1,0 +1,49 @@
+ROADMANCER    /    SPRITES 2.5D
+11 personagens    •    88 ciclos    •    704 quadros PNG com transparência
+
+PARA COMEÇAR
+
+Abra o arquivo HTML no navegador e selecione um personagem. Use as setas para mudar a direção, a barra de espaço para pausar e os botões de quadro para inspecionar cada pose.
+
+Para importar no jogo, escolha a pasta spritesheets ou quadros. Cada folha contém 8 colunas e 8 linhas, sem espaçamento nem margem entre as células. A área transparente de cada célula mantém o personagem alinhado. Preserve essa área na importação.
+
+Para editar, abra o arquivo .aseprite do personagem. A linha do tempo contém 64 quadros em uma camada de pixels, com oito etiquetas de animação e a paleta do personagem. Os elementos do corpo estão combinados em cada quadro.
+
+ORDEM DAS LINHAS
+
+Índice    Etiqueta       Animação
+0         idle_right     Em espera, de perfil para a direita
+1         idle_front     Em espera, de frente
+2         idle_back      Em espera, de costas
+3         idle_left      Em espera, de perfil para a esquerda
+4         move_right     Em movimento para a direita
+5         move_front     Em movimento em direção à câmera
+6         move_back      Em movimento para o fundo
+7         move_left      Em movimento para a esquerda
+
+Leia as colunas de 0 a 7 da esquerda para a direita. Repita a partir da coluna 0. Cada ciclo tem oito tempos. Alguns quadros de espera se repetem de propósito para criar pausas na respiração. A vista esquerda espelha a direita, incluindo os acessórios. Frente e costas têm desenhos próprios.
+
+MEDIDAS EM PIXELS
+
+Personagem          Célula       Pivô x,y     FPS idle    FPS mov.
+Guerreiro           48 × 48      24, 41       5           10
+Cavalo              72 × 56      36, 49       5           9
+Lobo                64 × 40      32, 34       5           11
+Goblin              40 × 40      20, 35       5           12
+Esqueleto           40 × 48      20, 41       5           9
+Harpia              88 × 64      44, 56       7           10
+Baú mímico          48 × 40      24, 35       5           11
+Dragão              104 × 80     52, 71       5           8
+Corvo               56 × 48      28, 41       7           13
+Espantalho          48 × 48      24, 42       5           8
+Pato mercador       40 × 40      20, 35       5           11
+
+Os tamanhos acima incluem espaço para o movimento. O guerreiro mede cerca de 32 pixels de altura dentro da sua célula de 48 × 48. Use a mesma escala para todos os personagens, de preferência um múltiplo inteiro. Ative a filtragem por vizinho mais próximo (Nearest ou Point) e desative suavização e mipmaps para preservar o pixel art.
+
+ALINHAMENTO EM 2.5D
+
+O arquivo roadmancer.json informa o retângulo de cada quadro na folha, o pivô em pixels a partir do canto superior esquerdo da célula, a duração e o caminho de cada PNG. Use o mesmo pivô para todas as poses do personagem. Em um motor que usa a origem no canto inferior esquerdo, o pivô normalizado é (x / largura, 1 − y / altura).
+
+Os ciclos são animados no lugar. A posição no cenário e a ordem de profundidade ficam a cargo do jogo. Para criaturas terrestres, use a posição dos pés para a ordenação. Para o corvo e a harpia, eleve o desenho cerca de 9 pixels em relação à sombra. O voo e o salto já incluem oscilação vertical. Os PNGs não têm sombra projetada nem cenário.
+
+As velocidades são sugestões iniciais. Ajuste o deslocamento do jogo à passada de cada personagem. A prévia em GIF sincroniza os personagens para facilitar a comparação. O visualizador HTML usa os tempos individuais ao selecionar um personagem.

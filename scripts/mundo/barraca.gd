@@ -1,7 +1,7 @@
 class_name Barraca
 extends Node3D
 ## A barraca do Mercador Errante (a Feira da Estrada no mundo): uma carroça-barraca com toldo listrado,
-## balcão de madeira, lanternas, caixotes e sacos, poções e moedas no balcão e o mercador atrás (sprite de pixel art).
+## balcão de madeira, lanternas, caixotes e sacos, poções e moedas no balcão e o mercador atrás (o pato mercador, sprite de pixel art).
 ## Sobe da Bruma como um pop-up quando a Feira abre e afunda de volta quando a caravana segue viagem.
 ## A frente da barraca é +Z local (vira para a câmera).
 
@@ -72,10 +72,13 @@ func _ready() -> void:
 	Kit.bloco(placa, Vector3(0.42, 0.2, 0.03), Vector3(0, 0.62, 0), madeira, Vector3(0, 0.3, -0.06))
 	Kit.bloco(placa, Vector3(0.08, 0.08, 0.035), Vector3(0, 0.62, 0), ouro, Vector3(0, 0.3, PI * 0.25))
 	Kit.sem_sombra(placa)
-	# o mercador atrás do balcão (sprite de pixel art: tools/pixel/mercador.lua)
+	# o mercador atrás do balcão (o pato mercador da arte da equipe), de frente para quem chega, em cima de um
+	# caixote para aparecer por cima do balcão
 	mercador = SpritePixel.criar("mercador")
-	mercador.position = Vector3(0.05, 0.08, -0.12)
+	mercador.position = Vector3(0.05, 0.5, -0.12)
 	_raiz.add_child(mercador)
+	mercador.de_frente = true
+	mercador.tocar("parado")
 
 
 ## Sobe da Bruma como pop-up (baforada de névoa, poeira) e o mercador acena.
@@ -102,4 +105,4 @@ func sumir() -> void:
 
 ## Onde fica a cabeça do mercador (para o balão de fala).
 func cabeca() -> Vector3:
-	return mercador.global_position + Vector3(0, 1.15, 0)
+	return mercador.global_position + Vector3(0, 1.05, 0)

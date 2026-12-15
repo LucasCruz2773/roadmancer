@@ -8,9 +8,9 @@ extends Node3D
 ## A caravana anda pelo caminho da estrada (Tabuleiro.ponto_estrada). O cavalo e a escolta espelham conforme
 ## o lado para onde vão na tela, e a escolta mostra as costas quando anda para longe da câmera.
 
-const ESCALA_CARROCA := 3.0
-const FRENTE_CAVALO := 1.95 ## distância do centro da carroça até o cavalo (metros)
-const ATRAS_ESCOLTA := 1.45
+const ESCALA_CARROCA := 2.5
+const FRENTE_CAVALO := 1.75 ## distância do centro da carroça até o cavalo (metros)
+const ATRAS_ESCOLTA := 1.25
 ## Onde a escolta pode pisar: dentro da ilha (a pedra vai até 5,6 m do centro; sobra uma margem).
 const LIMITE_ILHA := 4.9
 const COR_APARO := Color(1.0, 0.86, 0.5)

@@ -53,18 +53,19 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
 - **Personagens e monstros: sprites de pixel art** (`SpritePixel`, `scripts/mundo/sprite_pixel.gd`, shader
   `shaders/sprite_pixel.gdshader`), no jeito do Hotel: o quadro fica de frente para a câmera e em pé sobre os
   pés, recebe a luz da cena e tem sombra de contato; 1 pixel da folha = 1 pixel do render no zoom normal.
-  Olham para a direita (espelham para a esquerda); `costas_*` é a vista de costas. O que tem alfa 250 na folha
+  Olham para a direita (espelham para a esquerda); `costas_*` é a vista de costas e `frente_*` a de frente. O que tem alfa 250 na folha
   (lanternas, viseira, olhos, brasas) brilha sozinho no escuro. Tom dark fantasy: paletas escuras e
   dessaturadas, o calor só nas luzes (ver docs/DECISOES.md).
-- Os sprites são desenhados em texto, uma letra por pixel, nos geradores `tools/pixel/<nome>.lua` (rode com
-  `aseprite -b --script tools/pixel/<nome>.lua`): saem o `.aseprite` (tags por animação), a folha numa fila
-  (`assets/sprites/<nome>_sheet.png`) e o `.json` (tamanho do quadro, linha dos pés, animações com o tempo de
-  cada quadro). `tools/pixel/base.lua`: paleta, carimbo das peças, contorno de fora, espelho, troca de cor.
-  A Escolta e o cavalo montam os quadros com peças (cabeça, tronco, braços, pernas nas poses do passo); os
-  outros têm cada quadro escrito inteiro. Personagens: escolta, cavalo, mercador; monstros: lobo, goblin,
-  esqueleto, harpia, mímico, dragão, corvo, espantalho; retratos dos guias (`retrato_mira`, `retrato_corvin`,
-  `retrato_morwen`); `carroca2d` (só para a interface). `tools/pixel/prancha.lua` junta imagens ampliadas
-  numa prancha para conferir.
+- **A arte dos personagens vem da equipe** (`arte/`, com os `.aseprite` editáveis; o Godot não lê a pasta):
+  `arte/sprites` (guerreiro, cavalo, lobo, goblin, esqueleto, harpia, mímico, dragão, corvo, espantalho e o
+  pato mercador; idle e move de perfil, de frente e de costas) e `arte/bustos` (os bustos animados de Mira,
+  Corvin e Morwen). **É a referência de estilo para todo personagem ou monstro novo.**
+  `aseprite -b --script tools/pixel/importar.lua` converte para `assets/sprites/<nome>_sheet.png` + `.json`
+  (o guerreiro vira `escolta`, o pato vira `mercador`; os bustos viram `retrato_<guia>`): parado/anda de
+  perfil, `frente_*` e `costas_*`, e as ações (golpe, aparo, bote, ferido, comemora, relincha, empina, acena)
+  tiradas dos próprios quadros. Olhos e lanternas vivos ganham alfa 250 (brilham no escuro).
+  `tools/pixel/base.lua` + geradores em texto ficam para o resto (`carroca2d`, molduras);
+  `tools/pixel/prancha.lua` junta imagens ampliadas numa prancha para conferir.
   Na interface, `SpriteUI` (`scripts/ui/sprite_ui.gd`) toca as mesmas folhas.
   Bancada: `scenes/testes/teste_sprites.tscn` (a caravana e a fila dos monstros; `-- --captura=<pasta>`,
   `--fila=lobo,goblin` para escolher).

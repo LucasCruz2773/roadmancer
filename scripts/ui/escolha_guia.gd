@@ -107,7 +107,7 @@ func _cartao(k: int) -> Control:
 	fundo.add_theme_stylebox_override("panel", st)
 	fundo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var retrato := SpriteUI.criar("retrato_" + id, "parado", 5)
+	var retrato := SpriteUI.criar("retrato_" + id, "parado", 4)
 	if not livre:
 		if retrato.anims.has("trancada"):
 			retrato.tocar("trancada")
