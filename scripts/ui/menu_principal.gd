@@ -1,7 +1,8 @@
 extends Control
-## A tela de início: a arte da estrada de cartas até Lume (ArteInicio: lembra o jogo sem ser um print dele),
-## o logo animado feito no Aseprite (o O de ROAD é uma lanterna acesa) e o menu no meio, numa placa de ferro e
-## madeira escura: JOGAR (a escolha do guia), CONTINUAR (a jornada salva, do começo da última Etapa), DIÁRIO
+## A tela de início: bem ao fundo, a ilha do jogo nascendo da Bruma num ciclo de escuro e luz (FundoDiorama:
+## a névoa forma o diorama, a luz volta, a Bruma engole de novo), o céu com a lua por cima (CeuInicio), o logo
+## animado feito no Aseprite (o O de ROAD é uma lanterna acesa, que acende e apaga com a ilha) e o menu no
+## meio: JOGAR (a escolha do guia), CONTINUAR (a jornada salva, do começo da última Etapa), DIÁRIO
 ## (recordes e desbloqueios), GRIMÓRIO (o livro escuro com todas as cartas), OPÇÕES e SAIR. As telas de cada
 ## um abrem por cima da arte (escurecida) e voltam para o menu.
 
@@ -10,6 +11,7 @@ const LOGO_QUADROS := 8
 const LOGO_MS := 100.0
 const LOGO_ESCALA := 6.0 ## o pixel do logo vale 2 pixels da interface
 const GUIAS := ["mira", "corvin", "morwen"]
+const ALTURA_ENTRADA := 54 ## as entradas mais juntas: a ilha mora embaixo do menu
 
 var _logo: TextureRect
 var _atlas: AtlasTexture
@@ -17,6 +19,7 @@ var _t := 0.0
 var _menu: PanelContainer
 var _escuro: ColorRect
 var _tela: Control
+var _ilha: FundoDiorama
 
 
 func _ready() -> void:
@@ -26,7 +29,16 @@ func _ready() -> void:
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fundo)
-	add_child(ArteInicio.new())
+	_ilha = FundoDiorama.new()
+	var ilha := _ilha
+	add_child(ilha)
+	var ceu := CeuInicio.new()
+	add_child(ceu)
+	ilha.luz_mudou.connect(func(f: float) -> void:
+		ceu.luz = f
+		if _logo:
+			var v := lerpf(0.6, 1.0, f)
+			_logo.modulate = Color(v, v, v))
 	var arte := ArteCartas.new()
 	add_child(arte)
 	var ids := []
@@ -39,6 +51,8 @@ func _ready() -> void:
 	_escuro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_escuro)
 	_montar_logo()
+	var v := lerpf(0.6, 1.0, _ilha.luz)
+	_logo.modulate = Color(v, v, v)
 	_montar_menu()
 	var rodape := Estilo.rotulo_sombra("Demo em construção · v0.3 · F11: tela cheia", Estilo.F_PEQUENA, Color("#7f8d99"), false)
 	rodape.position = Vector2(30, 1040)
@@ -62,7 +76,12 @@ func _capturar(pasta: String) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(pasta.path_join(nome + ".png"))
 		print("captura: ", nome)
-	await get_tree().create_timer(2.4).timeout
+	# o ciclo da ilha: no escuro, a névoa formando e acesa
+	await get_tree().create_timer(0.3).timeout
+	await foto.call("m00_escuro")
+	await get_tree().create_timer(1.3).timeout
+	await foto.call("m00_formando")
+	await get_tree().create_timer(2.0).timeout
 	await foto.call("m01_menu")
 	_abrir(EscolhaGuia.new())
 	await get_tree().create_timer(0.9).timeout
@@ -79,9 +98,20 @@ func _capturar(pasta: String) -> void:
 	_abrir(Grimorio.new())
 	await get_tree().create_timer(1.6).timeout
 	await foto.call("m06_grimorio")
+	(_tela as Grimorio).escolher(4)
+	await get_tree().create_timer(0.5).timeout
+	await foto.call("m06_grimorio_escolhida")
 	(_tela as Grimorio).proxima()
-	await get_tree().create_timer(0.9).timeout
-	await foto.call("m07_grimorio_2")
+	await get_tree().create_timer(0.12).timeout
+	await foto.call("m07_grimorio_virando")
+	await get_tree().create_timer(0.8).timeout
+	(_tela as Grimorio).escolher(3)
+	await get_tree().create_timer(0.5).timeout
+	await foto.call("m07_grimorio_trancada")
+	for k in 4:
+		(_tela as Grimorio).proxima()
+		await get_tree().create_timer(0.6).timeout
+	await foto.call("m08_grimorio_amuletos")
 	get_tree().quit()
 
 
@@ -127,26 +157,26 @@ func _montar_menu() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	m.add_child(v)
-	var jogar := Painel.entrada_menu("JOGAR")
+	var jogar := Painel.entrada_menu("JOGAR", ALTURA_ENTRADA)
 	jogar.pressed.connect(func() -> void: _abrir(EscolhaGuia.new()))
 	v.add_child(jogar)
-	var continuar := Painel.entrada_menu("CONTINUAR")
+	var continuar := Painel.entrada_menu("CONTINUAR", ALTURA_ENTRADA)
 	continuar.disabled = not Jogo.tem_jornada()
 	continuar.tooltip_text = "Volta para o começo da última Etapa" if Jogo.tem_jornada() else "Nenhuma jornada salva"
 	continuar.pressed.connect(_continuar)
 	v.add_child(continuar)
-	var diario := Painel.entrada_menu("DIÁRIO")
+	var diario := Painel.entrada_menu("DIÁRIO", ALTURA_ENTRADA)
 	diario.tooltip_text = "Recordes, desbloqueios e a jornada salva"
 	diario.pressed.connect(func() -> void: _abrir(Diario.new()))
 	v.add_child(diario)
-	var grimorio := Painel.entrada_menu("GRIMÓRIO")
+	var grimorio := Painel.entrada_menu("GRIMÓRIO", ALTURA_ENTRADA)
 	grimorio.tooltip_text = "Todas as cartas e amuletos do jogo"
 	grimorio.pressed.connect(func() -> void: _abrir(Grimorio.new()))
 	v.add_child(grimorio)
-	var opcoes := Painel.entrada_menu("OPÇÕES")
+	var opcoes := Painel.entrada_menu("OPÇÕES", ALTURA_ENTRADA)
 	opcoes.pressed.connect(func() -> void: _abrir(TelaOpcoes.new()))
 	v.add_child(opcoes)
-	var sair := Painel.entrada_menu("SAIR")
+	var sair := Painel.entrada_menu("SAIR", ALTURA_ENTRADA)
 	sair.pressed.connect(func() -> void: get_tree().quit())
 	v.add_child(sair)
 	_menu.resized.connect(_arrumar_menu)
@@ -154,7 +184,7 @@ func _montar_menu() -> void:
 
 
 func _arrumar_menu() -> void:
-	_menu.position = Vector2(floorf((1920.0 - _menu.size.x) * 0.5 / 3.0) * 3.0, 345)
+	_menu.position = Vector2(floorf((1920.0 - _menu.size.x) * 0.5 / 3.0) * 3.0, 225)
 
 
 ## Abre uma tela (a escolha do guia, o Diário, as opções, o Grimório) por cima da arte escurecida.

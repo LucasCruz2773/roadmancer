@@ -194,3 +194,17 @@ desenhados antes e **são a referência de estilo para todos os outros** (person
 esse traço: pixel grosso, contorno escuro em degraus, 3 valores por material, sombra azul-marinho, luz de
 lua nas bordas, olhos pequenos e acesos). Têm vista de frente e de costas: o jogo usa a de costas quando a
 figura anda para longe e a de frente quando vem direto para a câmera (o mercador fica de frente na barraca).
+
+### Pedidos de 15/12, depois da arte da equipe
+- **A câmera do tabuleiro olha a ilha de frente** (antes, pela quina). Os sprites da equipe são desenhados
+  de perfil, de frente e de costas; com a câmera na quina, a estrada corria na diagonal da tela e o cavalo
+  parecia andar de lado. De frente, dois lados do laço correm de lado na tela (perfil) e dois para cima e
+  para baixo (costas e frente). Q/E continuam girando de 90 em 90. A vista de cada figura sai da direção na
+  tela, e o passo das patas acompanha a velocidade da caravana (a Procissão corre de casa em casa).
+- **Tela de início sem personagens**: bem ao fundo, a ilha do jogo nasce da Bruma (cada peça da estrada sai de
+  uma baforada de névoa, como pop-up), fica acesa girando devagar, a Bruma volta e apaga tudo, e a luz volta
+  de novo, num ciclo. A lua e o logo escurecem e acendem junto.
+- **Grimório refeito** a partir dos compêndios de jogos (o Diário do Caçador de Hollow Knight, o bestiário de
+  The Witcher, a biblioteca de cartas de Slay the Spire): um livro de couro negro com marcadores de capítulo;
+  na esquerda o índice ilustrado, na direita a carta escolhida grande, com os números, a regra e uma linha de
+  lenda. As lendas (`Grimorio.LENDAS`) são texto de clima, para a equipe reescrever à vontade.

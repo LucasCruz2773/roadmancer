@@ -51,11 +51,11 @@ static func filete(largura := 0.0) -> Control:
 
 ## Uma entrada do menu: letra grande cor de pergaminho; com o mouse, fica de ouro, ganha um losango de cada
 ## lado e uma faixa de brilho atrás.
-static func entrada_menu(t: String) -> Button:
+static func entrada_menu(t: String, altura := 64) -> Button:
 	var b := Button.new()
 	b.text = t
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 64)
+	b.custom_minimum_size = Vector2(0, altura)
 	b.add_theme_font_override("font", Estilo.negrito())
 	b.add_theme_font_size_override("font_size", Estilo.F_MEDIA)
 	b.add_theme_color_override("font_color", TEXTO)

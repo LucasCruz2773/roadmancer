@@ -271,27 +271,19 @@ func _mostrar_monstro(c: Dictionary) -> void:
 	_monstro = SpritePixel.criar(tipo)
 	tabuleiro.add_child(_monstro)
 	var i: int = c["casa"]
-	var esc := tabuleiro.caravana.ir_ao_duelo()
+	var longe: float = DISTANCIA_DUELO.get(tipo, 1.8)
+	var voa := tipo in ["harpia", "corvo"]
+	# o duelo de lado, como num livro ilustrado: o monstro fica à esquerda ou à direita da escolta na tela,
+	# longe o bastante para os dois desenhos não se cobrirem, em cima da ilha e longe da carroça, do cavalo e
+	# da Fogueira (a caravana escolhe os dois lugares juntos)
+	var esc := tabuleiro.caravana.ir_ao_duelo(longe)
 	_duelo = esc
 	var fora := tabuleiro.posicao_da_peca(i) - tabuleiro.ponto_estrada(i)
 	fora.y = 0.0
 	var ao_longo := tabuleiro.caravana.direcao
 	var lado := fora - ao_longo * fora.dot(ao_longo)
 	lado = lado.normalized() if lado.length() > 0.05 else fora.normalized()
-	# o duelo de lado, como num livro ilustrado: o monstro fica à esquerda ou à direita da escolta na tela,
-	# do lado do Covil, longe o bastante para os dois desenhos não se cobrirem
-	var direita := tabuleiro.camera.global_basis.x
-	direita.y = 0.0
-	direita = direita.normalized()
-	var sinal := 1.0 if (tabuleiro.posicao_da_peca(i) - esc).dot(direita) >= 0.0 else -1.0
-	var longe: float = DISTANCIA_DUELO.get(tipo, 1.8)
-	var voa := tipo in ["harpia", "corvo"]
-	# o monstro também fica em cima da ilha: se o lado do Covil cai no vazio, ele vem pelo outro lado
-	var pos := esc + direita * sinal * longe
-	if absf(pos.x) > Caravana.LIMITE_ILHA or absf(pos.z) > Caravana.LIMITE_ILHA:
-		pos = esc - direita * sinal * longe
-	pos.x = clampf(pos.x, -Caravana.LIMITE_ILHA, Caravana.LIMITE_ILHA)
-	pos.z = clampf(pos.z, -Caravana.LIMITE_ILHA, Caravana.LIMITE_ILHA)
+	var pos := tabuleiro.caravana.lugar_monstro
 	_monstro.global_position = pos + Vector3(0, 0.7 if voa else 0.0, 0)
 	_monstro.virar_para(esc - _monstro.global_position)
 	if tipo == "corvo":

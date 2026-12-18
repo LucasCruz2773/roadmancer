@@ -5,14 +5,19 @@ extends Node3D
 ## Aseprite: tools/pixel/cavalo.lua e escolta.lua), em pé no mundo 3D e virados para a câmera. Eles
 ## comemoram Constelações, se assustam com Covis, e a escolta encara o monstro e apara os golpes.
 ##
-## A caravana anda pelo caminho da estrada (Tabuleiro.ponto_estrada). O cavalo e a escolta espelham conforme
-## o lado para onde vão na tela, e a escolta mostra as costas quando anda para longe da câmera.
+## A caravana anda pelo caminho da estrada (Tabuleiro.ponto_estrada). O cavalo e a escolta mostram o lado, as
+## costas ou a frente conforme a direção na tela (SpritePixel.virar_para), e o passo das patas acompanha a
+## velocidade da caravana (`ritmo`), para não patinarem na Procissão, que corre.
 
 const ESCALA_CARROCA := 2.5
 const FRENTE_CAVALO := 1.75 ## distância do centro da carroça até o cavalo (metros)
 const ATRAS_ESCOLTA := 1.25
 ## Onde a escolta pode pisar: dentro da ilha (a pedra vai até 5,6 m do centro; sobra uma margem).
 const LIMITE_ILHA := 4.9
+## A velocidade em que o desenho anda sem patinar (metros por segundo, no ritmo normal da folha).
+const PASSO_ESCOLTA := 1.0
+const PASSO_CAVALO := 1.4
+const RITMO_MAXIMO := 3.0
 const COR_APARO := Color(1.0, 0.86, 0.5)
 const COR_DOR := Color(1.0, 0.42, 0.32)
 
@@ -24,11 +29,15 @@ var direcao := Vector3.FORWARD
 var _rodas: Array[Node3D] = []
 var _andando := false
 var _ultima_pos := Vector3.ZERO
+var _velocidade := 0.0 ## metros por segundo, suavizada (a Procissão anda aos saltos de casa em casa)
+var _ultima_escolta := Vector3.ZERO
+var _vel_escolta := 0.0
 var _lume: OmniLight3D
 var _encarando := false
 var _repouso := "parado" ## a pose da escolta entre um golpe e outro (guarda no combate)
 var escala_sprites := 1.0 ## o menu põe a caravana mais perto da câmera e aumenta (pixel do sprite = 2 do render)
 var _rastro: Array[Vector3] = [] ## por onde a caravana passou (o mais novo primeiro): a escolta e a fila seguem
+var lugar_monstro := Vector3.ZERO ## onde o monstro fica no duelo (escolhido junto com o lugar da escolta)
 var seguir_rastro := true ## a escolta anda atrás da carroça pela estrada (o menu desliga e arruma à mão)
 
 
@@ -141,10 +150,11 @@ func _orientar(d: Vector3, imediato: bool) -> void:
 	_seguir()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var p := global_position
 	var andou := (p - _ultima_pos).length()
 	_ultima_pos = p
+	_ritmo_dos_passos(andou, delta)
 	if andou > 0.0001:
 		for r in _rodas:
 			r.rotate_object_local(Vector3.BACK, -andou / (0.13 * ESCALA_CARROCA))
@@ -158,6 +168,22 @@ func _process(_delta: float) -> void:
 		cavalo.virar_para(direcao)
 		if not _encarando:
 			escolta.virar_para(direcao)
+
+
+## O passo acompanha a velocidade: a Procissão corre de casa em casa, então as patas e as pernas aceleram
+## (até RITMO_MAXIMO); devagar, o ritmo normal da folha. A velocidade é suavizada para o passo não piscar
+## entre um salto e a parada na casa.
+func _ritmo_dos_passos(andou: float, delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var k := 1.0 - exp(-delta * 4.0)
+	_velocidade = lerpf(_velocidade, andou / delta, k)
+	cavalo.ritmo = clampf(_velocidade / PASSO_CAVALO, 1.0, RITMO_MAXIMO)
+	var pe := escolta.global_position
+	var andou_escolta := pe.distance_to(_ultima_escolta)
+	_ultima_escolta = pe
+	_vel_escolta = lerpf(_vel_escolta, andou_escolta / delta, k)
+	escolta.ritmo = clampf(_vel_escolta / PASSO_ESCOLTA, 1.0, RITMO_MAXIMO)
 
 
 # ======================================================================
@@ -228,42 +254,65 @@ func posicao_escolta() -> Vector3:
 	return escolta.global_position
 
 
-## O combate começa: a escolta vai para um lugar à vista, perto da caravana: do lado que dá para a câmera,
-## do lado de dentro da ilha, atrás da carroça ou na frente do cavalo, o que ficar em cima da ilha e mais
-## longe (na tela) da carroça e do cavalo, para o duelo não ficar escondido. Devolve onde ela fica.
-func ir_ao_duelo() -> Vector3:
+## O combate começa: a escolta vai para um lugar à vista, perto da caravana (do lado que dá para a câmera, do
+## lado de dentro da ilha, atrás da carroça ou na frente do cavalo), e o monstro fica ao lado dela na tela, a
+## `longe` metros. Os dois lugares são escolhidos juntos: em cima da ilha e o mais longe possível (na tela) da
+## carroça, do cavalo e da Fogueira, para o duelo não ficar escondido. Devolve o lugar da escolta; o do
+## monstro fica em `lugar_monstro`.
+func ir_ao_duelo(longe := 2.0) -> Vector3:
 	_encarando = true
 	_repouso = "guarda"
 	var cam := get_viewport().get_camera_3d()
 	var d := direcao
 	var lado := Vector3(-d.z, 0.0, d.x)
-	var para_camera := Vector3.BACK
-	if cam:
-		para_camera = cam.global_position - global_position
-		para_camera.y = 0.0
-		para_camera = para_camera.normalized()
-	if lado.dot(para_camera) < 0.0:
-		lado = -lado
 	var c := global_position
-	var lugares := [c + lado * 1.9, c - lado * 1.9, c - d * 2.7, c + d * 3.9]
+	var direita := Vector3.RIGHT
+	if cam:
+		direita = cam.global_basis.x
+		direita.y = 0.0
+		direita = direita.normalized()
+	var evitar: Array[Vector3] = [c, cavalo.global_position]
+	if tabuleiro and tabuleiro.fogueira:
+		evitar.append(tabuleiro.fogueira.global_position)
+	var lugares := [c + lado * 1.9, c - lado * 1.9, c - d * 2.7, c + d * 3.9, c - d * 2.2 + lado * 1.6,
+		c - d * 2.2 - lado * 1.6]
 	var melhor := c - d * ATRAS_ESCOLTA
+	var melhor_monstro := melhor + direita * longe
 	var nota := -INF
 	for p: Vector3 in lugares:
-		if absf(p.x) > LIMITE_ILHA or absf(p.z) > LIMITE_ILHA:
+		if not _na_ilha(p):
 			continue
-		var n := 0.0
-		if cam:
-			var tela := cam.unproject_position(p)
-			n = minf(tela.distance_to(cam.unproject_position(c)), tela.distance_to(cam.unproject_position(cavalo.global_position)))
+		for sinal in [1.0, -1.0]:
+			var m: Vector3 = p + direita * sinal * longe
+			if not _na_ilha(m):
+				continue
+			var n := minf(_folga_na_tela(cam, p, evitar), _folga_na_tela(cam, m, evitar))
 			# na frente da carroça (mais perto da câmera) ganha um pouco
-			if cam.global_position.distance_to(p) < cam.global_position.distance_to(c):
-				n += 25.0
-		if n > nota:
-			nota = n
-			melhor = p
+			if cam and cam.global_position.distance_to(p) < cam.global_position.distance_to(c):
+				n += 12.0
+			if n > nota:
+				nota = n
+				melhor = p
+				melhor_monstro = m
+	lugar_monstro = melhor_monstro
 	escolta.create_tween().tween_property(escolta, "global_position", melhor, 0.22).set_trans(Tween.TRANS_SINE)
 	escolta.tocar("anda")
 	return melhor
+
+
+func _na_ilha(p: Vector3) -> bool:
+	return absf(p.x) <= LIMITE_ILHA and absf(p.z) <= LIMITE_ILHA
+
+
+## A menor distância na tela (pixels do render) de `p` até os pontos de `evitar`.
+func _folga_na_tela(cam: Camera3D, p: Vector3, evitar: Array[Vector3]) -> float:
+	if cam == null:
+		return 0.0
+	var tela := cam.unproject_position(p)
+	var menor := INF
+	for e in evitar:
+		menor = minf(menor, tela.distance_to(cam.unproject_position(e)))
+	return menor
 
 
 # ======================================================================

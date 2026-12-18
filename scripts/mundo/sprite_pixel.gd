@@ -6,9 +6,11 @@ extends Node3D
 ##
 ## A folha é uma fila de quadros; o .json ao lado diz o tamanho do quadro, a linha dos pés e onde começa cada
 ## animação ("nome": [primeiro quadro, quantos, ms]). O desenho olha para a direita da tela; para a esquerda,
-## espelha. Animações com o prefixo "costas_" são a vista de costas (quando anda para longe da câmera) e com
-## "frente_", a vista de frente (quando vem direto para a câmera). As folhas vêm da arte da equipe
-## (arte/, importada por tools/pixel/importar.lua).
+## espelha. Animações com o prefixo "costas_" são a vista de costas e com "frente_", a vista de frente: a vista
+## sai da direção **na tela** (de lado quando o passo vai mais para os lados; de costas ou de frente quando vai
+## mais para cima ou para baixo), como a arte da equipe foi desenhada (arte/, importada por
+## tools/pixel/importar.lua). `ritmo` acelera ou freia só as animações de andar (o passo acompanha a
+## velocidade de quem anda, sem patinar).
 ## Escala: 1 pixel da folha = 1 pixel do render no zoom normal do tabuleiro (PIXEL metros).
 
 signal animacao_terminou(nome: String)
@@ -22,6 +24,7 @@ var anim := ""
 var costas := false
 var de_frente := false
 var espelhado := false
+var ritmo := 1.0 ## multiplica a velocidade das animações de andar ("anda", "costas_anda", "frente_anda")
 var _w := 48
 var _h := 48
 var _quadro := 0
@@ -132,8 +135,9 @@ func tem(p_anim: String) -> bool:
 	return anims.has(p_anim)
 
 
-## Vira para uma direção no chão: espelha se vai para a esquerda da tela e usa a vista de costas se vai
-## para longe da câmera (quando o desenho tem).
+## Vira para uma direção no chão. A vista sai da direção como ela aparece na tela: indo mais para os lados, de
+## perfil (espelha para a esquerda); indo mais para cima da tela (para longe), de costas; mais para baixo (para
+## a câmera), de frente. Assim o desenho de 4 lados da equipe casa com a estrada.
 func virar_para(dir: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if cam == null or Vector2(dir.x, dir.z).length() < 0.001:
@@ -142,13 +146,17 @@ func virar_para(dir: Vector3) -> void:
 	var frente := -cam.global_basis.z
 	direita.y = 0.0
 	frente.y = 0.0
-	var dx := dir.dot(direita.normalized())
-	var dz := dir.dot(frente.normalized())
-	espelhado = dx < 0.0
+	var d := Vector3(dir.x, 0.0, dir.z).normalized()
+	var dx := d.dot(direita.normalized())
+	# a profundidade encolhe na tela pelo seno da inclinação da câmera
+	var dy := d.dot(frente.normalized()) * absf(sin(cam.global_rotation.x))
+	var vertical := absf(dy) > absf(dx) * 1.15
+	# de frente ou de costas o espelho só muda quando o passo tem um lado claro (sem piscar na reta)
+	if not vertical or absf(dx) > 0.2:
+		espelhado = dx < 0.0
 	_mat.set_shader_parameter("espelhar", espelhado)
-	# de costas quando vai para longe (até na diagonal); de frente só quando vem quase reto para a câmera
-	var nova_costas := dz > 0.15 and _tem_costas()
-	var nova_frente := dz < -0.8 and _tem_frente()
+	var nova_costas := vertical and dy > 0.0 and _tem_costas()
+	var nova_frente := vertical and dy < 0.0 and _tem_frente()
 	if nova_costas != costas or nova_frente != de_frente:
 		costas = nova_costas
 		de_frente = nova_frente
@@ -201,7 +209,7 @@ func _ms(i: int) -> float:
 
 func _avancar(delta: float) -> void:
 	var n: int = int(anims[anim][1])
-	_t += delta * 1000.0
+	_t += delta * 1000.0 * (ritmo if anim.ends_with("anda") else 1.0)
 	while _t >= _ms(_quadro):
 		_t -= _ms(_quadro)
 		if _quadro + 1 < n:
