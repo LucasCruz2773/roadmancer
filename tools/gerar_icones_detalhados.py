@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Os ícones detalhados (24x24, mais tons e brilho que os ícones de 16x16): os amuletos (slots do HUD, a
-Feira e o Grimório) e os feitiços (a janela grande da carta de feitiço, em 4x). O desenho é montado com
+"""Os ícones detalhados (24x24, mais tons e brilho que os ícones de 16x16): os feitiços (a janela grande da carta de feitiço, em 4x). O desenho é montado com
 formas sombreadas pela luz de cima à esquerda (disco, anel, caixa, polígono) e os detalhes vão à mão por
 cima; o contorno escuro sai sozinho.
 
 Uso:  python3 tools/gerar_icones_detalhados.py               (todos)
       python3 tools/gerar_icones_detalhados.py sino f_chuva   (só alguns)
-Saída: assets/ui/icones/amuleto_<id>.png e assets/ui/icones/f_<id>.png
+Saída: assets/ui/icones/f_<id>.png (os amuletos e os ícones do HUD vêm da folha da equipe:
+       arte/icones/folha_amuletos_hud.png, recortada por tools/pixel/icones_da_folha.lua)
 """
 import math
 import os
@@ -550,8 +550,14 @@ def salvar(nome, linhas):
 
 
 if __name__ == "__main__":
+    # os amuletos agora vêm da folha da equipe (arte/icones, tools/pixel/icones_da_folha.lua): os desenhos daqui
+    # ficam só como rascunho e não entram mais por padrão (para gerar um deles: --rascunho nome)
     todos = {**AMULETOS, **FEITICOS, **INTERFACE}
-    nomes = sys.argv[1:] or list(todos)
+    args = sys.argv[1:]
+    if args[:1] == ["--rascunho"]:
+        nomes = args[1:]
+    else:
+        nomes = [n for n in (args or list(todos)) if n not in AMULETOS]
     for n in nomes:
         salvar(n, todos[n]().linhas())
     print(len(nomes), "ícones detalhados gerados")

@@ -86,7 +86,7 @@ func _caixa_numero(fundo: Color, cor_numero: Color, icone: String, largura: floa
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	caixa.add_child(h)
-	var i := Estilo.icone(icone, 48)
+	var i := Estilo.icone(icone, 64)
 	i.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(i)
 	var n := Estilo.rotulo_sombra("0", Estilo.F_GRANDE, cor_numero)
@@ -104,21 +104,21 @@ func _montar_placar() -> void:
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(h)
 	_placar_linha = h
-	var b := _caixa_numero(Color("#2a1e10"), Color("#ffc35a"), "brilho", 220)
+	var b := _caixa_numero(Color("#2a1e10"), Color("#ffc35a"), "hud_brilho", 220)
 	_caixa_brilho = b[0]
 	_brilho = b[1]
 	h.add_child(_caixa_brilho)
 	var x := Estilo.rotulo_sombra("×", Estilo.F_GRANDE, Estilo.UI_OURO_CLARO)
 	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(x)
-	var f := _caixa_numero(Color("#2c1310"), Color("#ff7a52"), "chama", 220)
+	var f := _caixa_numero(Color("#2c1310"), Color("#ff7a52"), "hud_fervor", 220)
 	_caixa_fervor = f[0]
 	_fervor = f[1]
 	h.add_child(_caixa_fervor)
 	var ig := Estilo.rotulo_sombra("=", Estilo.F_GRANDE, Estilo.UI_OURO_CLARO)
 	ig.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(ig)
-	var l := _caixa_numero(Color("#29261a"), Color("#fff1c4"), "luz", 280)
+	var l := _caixa_numero(Color("#29261a"), Color("#fff1c4"), "hud_luz", 280)
 	_caixa_luz = l[0]
 	_luz = l[1]
 	h.add_child(_caixa_luz)
@@ -133,7 +133,7 @@ func _montar_placar() -> void:
 	add_child(_impeto)
 	_impeto.add_child(Estilo.rotulo_sombra("ÍMPETO", Estilo.F_PEQUENA, Color("#bfe6ff")))
 	for k in 5:
-		var pip := Estilo.icone("impeto", 30)
+		var pip := Estilo.icone("hud_impeto", 32)
 		pip.modulate = Color(1, 1, 1, 0.25)
 		_impeto.add_child(pip)
 	_impeto.visible = false
@@ -153,7 +153,7 @@ func _montar_recursos() -> void:
 	h.add_theme_constant_override("separation", 6)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(h)
-	var esc := Estilo.icone("escudo", 48)
+	var esc := Estilo.icone("hud_escudo", 64)
 	esc.tooltip_text = "Escolta: a força da caravana contra os Covis"
 	esc.mouse_filter = Control.MOUSE_FILTER_PASS
 	h.add_child(esc)
@@ -235,10 +235,10 @@ func atualizar(r: Run) -> void:
 		var moldura := PanelContainer.new()
 		moldura.add_theme_stylebox_override("panel", Estilo.kit("placa_simples", 6))
 		moldura.tooltip_text = "%s\n%s" % [String(Cartas.AMULETOS[a]["nome"]).to_upper(), Cartas.AMULETOS[a]["texto"]]
-		moldura.add_child(Estilo.icone("amuleto_" + a, 72))
+		moldura.add_child(Estilo.icone("amuleto_" + a, 64))
 		_amuletos.add_child(moldura)
 	# os slots crescem para a esquerda a partir da borda da direita
-	_amuletos.position.x = 1892.0 - r.amuletos.size() * 110.0
+	_amuletos.position.x = 1892.0 - r.amuletos.size() * 102.0
 	botao_redesenhar.disabled = not r.pode_redesenhar()
 	_contador(botao_redesenhar, r.redesenhos)
 	botao_habilidade.visible = r.guia == "mira" and _tracando
@@ -332,6 +332,36 @@ func limpar_placar() -> void:
 	placar(0, 1)
 	luz(0)
 	impeto(0, false)
+	combo(0)
+
+
+var _combo: Label
+var _combo_n := 0
+
+## O COMBO da volta: quantas cartas dispararam uma atrás da outra (some quando quebra). `marco`: chegou a um
+## múltiplo de 4 (a Procissão ganhou Fervor): a faixa pula e brilha.
+func combo(n: int, marco := false) -> void:
+	if _combo == null:
+		_combo = Estilo.rotulo_sombra("", Estilo.F_MEDIA, Estilo.UI_OURO_CLARO, true)
+		_combo.position = Vector2(560, 172)
+		_combo.size = Vector2(250, 48)
+		_combo.pivot_offset = Vector2(60, 24)
+		_combo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_combo)
+	if n <= 1:
+		if _combo_n > 1:
+			var t := _combo.create_tween()
+			t.tween_property(_combo, "modulate:a", 0.0, 0.25)
+		_combo_n = n
+		return
+	_combo_n = n
+	_combo.text = "COMBO ×%d" % n
+	_combo.modulate = Color(1, 1, 1, 1)
+	var cor := Color("#ffe49a") if marco else Estilo.UI_OURO_CLARO
+	_combo.add_theme_color_override("font_color", cor)
+	var t2 := _combo.create_tween()
+	t2.tween_property(_combo, "scale", Vector2.ONE * (1.5 if marco else 1.15), 0.06)
+	t2.tween_property(_combo, "scale", Vector2.ONE, 0.12)
 
 
 func impeto(n: int, mostrar := true) -> void:
@@ -426,7 +456,7 @@ func voar(texto: String, de: Vector2, ate: Vector2, cor: Color, duracao := 0.35)
 ## Chuva de moedas do Excedente: uma por Ouro, do centro até a pilha de moedas.
 func chuva_de_moedas(n: int) -> void:
 	for k in n:
-		var m := Estilo.icone("moeda", 40)
+		var m := Estilo.icone("hud_moeda", 64)
 		add_child(m)
 		m.position = Vector2(960 + (k - n * 0.5) * 50.0, 300)
 		var t := m.create_tween()
@@ -481,12 +511,12 @@ class BarraLimiar extends Control:
 		if w > 0:
 			draw_rect(Rect2(sulco.position + Vector2(0, 0), Vector2(w, 3)), Color(1, 1, 1, 0.25))
 		# a estrela do Limiar na ponta
-		var estrela := CartaVisual.icone("luz")
+		var estrela := CartaVisual.icone("hud_luz")
 		var ce := Vector2(size.x - 40, size.y * 0.5)
 		if passou:
 			draw_circle(ce, 26.0 + 3.0 * sin(_t * 5.0), Color(1.0, 0.85, 0.4, 0.25))
 		if estrela:
-			draw_texture_rect(estrela, Rect2(ce - Vector2(24, 24), Vector2(48, 48)), false,
+			draw_texture_rect(estrela, Rect2(ce - Vector2(32, 32), Vector2(64, 64)), false,
 				Color.WHITE if passou else Color(0.75, 0.75, 0.8))
 		# o texto: quanto já tem (ou o previsto) e o Limiar
 		var fn := Estilo.negrito()
@@ -511,8 +541,8 @@ class Lanternas extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
 		tooltip_text = "Lanternas: as vidas da caravana. Falhar o Limiar apaga uma."
-		_tex_acesa = CartaVisual.icone("lanterna")
-		_tex_apagada = CartaVisual.icone("lanterna_apagada")
+		_tex_acesa = CartaVisual.icone("hud_lanterna")
+		_tex_apagada = CartaVisual.icone("hud_lanterna_apagada")
 
 	func definir(a: int, t: int) -> void:
 		if a < acesas:
@@ -559,9 +589,9 @@ class Lanternas extends Control:
 
 ## O Ouro: uma pilha de moedas que cresce (até 3 montinhos) e o número ao lado.
 class Moedas extends Control:
-	## O Ouro: a bolsa de couro cheia de moedas (tools/gerar_icones_detalhados.py, em 3x) e o número; a bolsa
+	## O Ouro: a bolsa de couro cheia de moedas (o ícone da folha da equipe, em 2x) e o número; a bolsa
 	## dá um pulinho quando o Ouro muda, e o número corre até o valor novo.
-	const BOLSA := preload("res://assets/ui/icones/ouro_bolsa.png")
+	const BOLSA := preload("res://assets/ui/icones/hud_ouro.png")
 	var ouro := 0
 	var _vis := 0.0
 	var _pulo := 0.0
@@ -582,11 +612,11 @@ class Moedas extends Control:
 
 	func _draw() -> void:
 		var sobe := floorf(sin(_pulo * PI) * 4.0) * 3.0
-		draw_texture_rect(BOLSA, Rect2(Vector2(0, size.y - 72 - sobe), Vector2(72, 72)), false)
+		draw_texture_rect(BOLSA, Rect2(Vector2(0, size.y - 70 - sobe), Vector2(64, 64)), false)
 		var fn := Estilo.negrito()
 		var texto := str(int(round(_vis)))
-		draw_string(fn, Vector2(86 + 3, size.y - 13), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Estilo.UI_CONTORNO)
-		draw_string(fn, Vector2(86, size.y - 16), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Estilo.UI_OURO_CLARO)
+		draw_string(fn, Vector2(78 + 3, size.y - 13), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Estilo.UI_CONTORNO)
+		draw_string(fn, Vector2(78, size.y - 16), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Estilo.UI_OURO_CLARO)
 
 
 ## Quantas cartas ainda dá para pôr na Etapa: cartinhas acesas e apagadas.

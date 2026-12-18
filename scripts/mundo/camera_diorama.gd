@@ -1,7 +1,7 @@
 class_name CameraDiorama
 extends Camera3D
 ## Câmera de maquete: perspectiva com lente fechada (o diorama parece fotografado de perto), olhando de
-## cima na diagonal, com tilt-shift (desfoque de profundidade na frente e no fundo). Gira de 90 em 90 graus
+## cima, de frente para a ilha, com tilt-shift (desfoque de profundidade na frente e no fundo). Gira de 90 em 90 graus
 ## (Q e E) e chega mais perto ou mais longe (zoom). O render é pequeno (640x360, ampliado 3x na tela) e o
 ## pós-processo de contorno (shaders/contorno.gdshader) dá o traço de pixel art aos modelos 3D.
 
@@ -15,9 +15,11 @@ var alvo := ALVO_PADRAO ## para onde a câmera olha agora (anda macio até `foco
 var foco := ALVO_PADRAO ## para onde ela quer olhar
 ## Desloca a vista na tela (metros, x para a direita, y para cima) sem mudar o centro do giro.
 var deslocamento := Vector2.ZERO
-var giro := 45.0 ## graus em volta do eixo Y (45 = olhando a ilha pela quina)
+## Graus em volta do eixo Y. 0 = olhando a ilha de frente: a estrada corre de lado e para cima/baixo na tela,
+## como os sprites da equipe foram desenhados (perfil, frente e costas); Q/E giram de 90 em 90.
+var giro := 0.0
 var tilt_shift := true
-var _giro_alvo := 45.0
+var _giro_alvo := 0.0
 var _distancia_alvo := 29.0
 var _contorno: MeshInstance3D
 var _attr: CameraAttributesPractical

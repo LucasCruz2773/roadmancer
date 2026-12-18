@@ -23,9 +23,32 @@ const JOGADAS := 3
 const REDESENHOS := 2
 const MAX_AMULETOS := 5
 const REGIAO := "Vale das Lanternas"
+## Os cinco Estágios de cada guia (a dificuldade da jornada): cada um muda alguma coisa e aperta um pouco mais.
+## O I é a porta de entrada (a primeira jornada é sempre nele); o II é o Vale como o GDD pensou. Vencer um
+## Estágio com um guia libera o próximo para ele (Jogo.registrar_fim).
+## limiar: multiplica os Limiares; lanternas; ouro: a mais no começo; devorada: casa que já começa devorada;
+## forca: a mais nos Covis; feira: Ouro a mais nos preços; excedente: quanto do Ouro do Excedente fica.
+const ESTAGIOS := [
+	{"nome": "Primeira Luz", "limiar": 0.7, "lanternas": 4, "ouro": 2,
+		"texto": "Limiares 30% menores, 4 Lanternas e +2 Ouro. Para aprender a estrada."},
+	{"nome": "Vale das Lanternas", "limiar": 1.0,
+		"texto": "A jornada como foi pensada: 3 Lanternas e os Limiares do Vale."},
+	{"nome": "Bruma Espessa", "limiar": 1.15, "devorada": 13,
+		"texto": "Limiares 15% maiores, e a jornada começa com uma casa já devorada pela Bruma."},
+	{"nome": "Noite dos Covis", "limiar": 1.3, "forca": 1, "feira": 1,
+		"texto": "Limiares 30% maiores, Covis com +1 de Força e a Feira 1 Ouro mais cara."},
+	{"nome": "Coração da Bruma", "limiar": 1.5, "lanternas": 2, "excedente": 0.5,
+		"texto": "Limiares 50% maiores, só 2 Lanternas e o Excedente rende metade do Ouro."},
+]
+## Os Terrenos que a Terra Fértil (Acampamento) já deixa na estrada: casa e carta, na ordem dos níveis.
+const TERRA_FERTIL := [[1, "floresta"], [5, "trigo"], [9, "rio"]]
 const GUARDIAO := "Espantalho Faminto"
 
 var guia := "mira"
+var estagio := 2 ## 1 a 5 (Run.ESTAGIOS); 2 é o Vale do GDD (o teste de regras usa este)
+var jogadas_extra := 0 ## Mãos Firmes (Acampamento)
+var redesenhos_extra := 0 ## Olho de Cartógrafo (Acampamento)
+var etapas_vencidas := 0 ## Limiares vencidos na jornada (as Centelhas contam)
 var rng := RandomNumberGenerator.new()
 var semente := 0
 var estrada: Array[Casa] = []
@@ -58,7 +81,9 @@ var recorde_luz := 0
 var _uid := 0
 
 
-static func nova(p_guia: String, p_semente := 0, p_desbloqueios := {}) -> Run:
+## `extras` (Jogo.nova_run): o Estágio escolhido e o que foi comprado no Acampamento: {"estagio", "terreno",
+## "jogadas", "ouro", "redesenho", "amuleto"}.
+static func nova(p_guia: String, p_semente := 0, p_desbloqueios := {}, extras := {}) -> Run:
 	var r := Run.new()
 	r.guia = p_guia
 	r.semente = p_semente if p_semente != 0 else randi()
@@ -70,7 +95,35 @@ static func nova(p_guia: String, p_semente := 0, p_desbloqueios := {}) -> Run:
 	for id in lista:
 		for k in int(lista[id]):
 			r.baralho.append(r.nova_carta(id))
+	r.estagio = clampi(int(extras.get("estagio", 2)), 1, ESTAGIOS.size())
+	var e: Dictionary = ESTAGIOS[r.estagio - 1]
+	r.lanternas = int(e.get("lanternas", LANTERNAS_INICIO))
+	r.lanternas_max = r.lanternas
+	r.ouro = OURO_INICIO + int(e.get("ouro", 0)) + 2 * int(extras.get("ouro", 0))
+	if e.has("devorada"):
+		r.estrada[int(e["devorada"])].devorada = true
+	r.jogadas_extra = int(extras.get("jogadas", 0))
+	r.redesenhos_extra = int(extras.get("redesenho", 0))
+	for k in mini(int(extras.get("terreno", 0)), TERRA_FERTIL.size()):
+		var casa: Casa = r.estrada[int(TERRA_FERTIL[k][0])]
+		if not casa.devorada:
+			casa.por(r.nova_carta(String(TERRA_FERTIL[k][1])))
+	var amuleto := String(extras.get("amuleto", ""))
+	if Cartas.AMULETOS.has(amuleto):
+		r.ganhar_amuleto(amuleto)
 	return r
+
+
+func dados_estagio() -> Dictionary:
+	return ESTAGIOS[clampi(estagio, 1, ESTAGIOS.size()) - 1]
+
+
+## Um amuleto entra para a caravana (da Feira ou do Acampamento).
+func ganhar_amuleto(id: String) -> void:
+	amuletos.append(id)
+	if id == "lanterna_eterna":
+		lanternas_max += 1
+		lanternas += 1
 
 
 func nova_carta(id: String) -> CartaMao:
@@ -88,6 +141,7 @@ func eh_guardiao() -> bool:
 
 func limiar() -> int:
 	var l: int = LIMIARES[mini(etapa, ETAPAS) - 1]
+	l = int(round(l * float(dados_estagio().get("limiar", 1.0))))
 	if bruma_espessa:
 		l = int(round(l * 1.2))
 	return l
@@ -119,8 +173,8 @@ func voltas_da_etapa() -> int:
 
 
 func comecar_etapa() -> void:
-	jogadas = JOGADAS
-	redesenhos = REDESENHOS + (1 if tem_amuleto("bussola") else 0)
+	jogadas = JOGADAS + jogadas_extra
+	redesenhos = REDESENHOS + redesenhos_extra + (1 if tem_amuleto("bussola") else 0)
 	habilidade_usada = false
 	escolta_temp = 0
 	_embaralhar()
@@ -333,6 +387,8 @@ func encerrar_etapa(luz: int, contribuicao: Array[float]) -> Dictionary:
 		var bonus := mini(5, int(floor(pct / 0.25)))
 		if bruma_espessa:
 			bonus *= 2
+		bonus = int(floor(bonus * float(dados_estagio().get("excedente", 1.0))))
+		etapas_vencidas += 1
 		r["ouro_excedente"] = bonus
 		if pct > 0.5:
 			for c in estrada:
@@ -494,17 +550,22 @@ func _sortear_amuleto(livres: Array[String]) -> String:
 
 
 func preco_oferta_amuleto(k: int) -> int:
-	var p := Cartas.preco_amuleto(feira_amuletos[k])
+	var p := Cartas.preco_amuleto(feira_amuletos[k]) + int(dados_estagio().get("feira", 0))
 	if k == feira_desconto:
 		p = int(ceil(p / 2.0))
 	return p
+
+
+## O preço de uma carta na Feira (o Estágio pode encarecer).
+func preco_carta(id: String) -> int:
+	return Cartas.preco(id) + int(dados_estagio().get("feira", 0))
 
 
 func comprar_carta_da_feira(k: int) -> bool:
 	if k < 0 or k >= feira_cartas.size():
 		return false
 	var id := feira_cartas[k]
-	var p := Cartas.preco(id)
+	var p := preco_carta(id)
 	if ouro < p:
 		return false
 	ouro -= p
@@ -521,10 +582,7 @@ func comprar_amuleto_da_feira(k: int) -> bool:
 		return false
 	ouro -= p
 	var id := feira_amuletos[k]
-	amuletos.append(id)
-	if id == "lanterna_eterna":
-		lanternas_max += 1
-		lanternas += 1
+	ganhar_amuleto(id)
 	feira_amuletos.remove_at(k)
 	if feira_desconto == k:
 		feira_desconto = -1
@@ -625,9 +683,7 @@ func aplicar_evento(id: String, escolha := "") -> String:
 ## A estrada é copiada casa a casa; o sorteio continua do mesmo ponto, num gerador à parte.
 func clonar() -> Run:
 	var r := Run.new()
-	for campo in ["guia", "semente", "etapa", "lanternas", "lanternas_max", "ouro", "escolta_perm", "escolta_temp",
-			"jogadas", "redesenhos", "habilidade_usada", "pacto", "cometa", "bruma_espessa", "estatua", "cantil",
-			"covis_vencidos", "custo_troca", "_uid"]:
+	for campo in _CAMPOS:
 		r.set(campo, get(campo))
 	r.amuletos = amuletos.duplicate()
 	r.constelacoes_feitas = constelacoes_feitas.duplicate()
@@ -643,7 +699,7 @@ func clonar() -> Run:
 
 const _CAMPOS := ["guia", "semente", "etapa", "lanternas", "lanternas_max", "ouro", "escolta_perm", "escolta_temp",
 	"jogadas", "redesenhos", "habilidade_usada", "pacto", "cometa", "bruma_espessa", "estatua", "cantil",
-	"covis_vencidos", "custo_troca", "_uid"]
+	"covis_vencidos", "custo_troca", "_uid", "estagio", "jogadas_extra", "redesenhos_extra", "etapas_vencidas"]
 
 
 ## Volta a run para uma cópia guardada antes (o Desfazer da partida). As cartas são as mesmas (a cópia

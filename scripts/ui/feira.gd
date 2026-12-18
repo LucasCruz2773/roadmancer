@@ -138,11 +138,11 @@ func _atualizar() -> void:
 		cv.scale = Vector2.ONE * ESCALA_CARTA
 		cv.pivot_offset = Vector2(CartaVisual.TAM.x * 0.5, 0)
 		cv.position = Vector2(120 + k * 290, VARAL_Y + 28 - 0.0)
-		cv.apagada = run.ouro < Cartas.preco(id)
+		cv.apagada = run.ouro < run.preco_carta(id)
 		cv.clicada.connect(func(_c: CartaVisual) -> void: _comprar_carta(k))
 		add_child(cv)
 		var etiqueta := Etiqueta.new()
-		etiqueta.preco = Cartas.preco(id)
+		etiqueta.preco = run.preco_carta(id)
 		etiqueta.cara = run.ouro < etiqueta.preco
 		etiqueta.position = Vector2(CartaVisual.TAM.x * 0.5 - 50, CartaVisual.TAM.y + 6)
 		cv.add_child(etiqueta)
@@ -262,7 +262,7 @@ func _comprar_amuleto(k: int, de: Vector2) -> void:
 		_falar("amuleto")
 		if _barraca:
 			_barraca.mercador.tocar("comemora", false, "parado")
-		var brilho := Estilo.icone("brilho", 64)
+		var brilho := Estilo.icone("hud_brilho", 64)
 		add_child(brilho)
 		brilho.position = de - Vector2(32, 32)
 		var t := brilho.create_tween()
@@ -436,7 +436,7 @@ class Etiqueta extends Control:
 		draw_rect(Rect2(0, 0, 100, 48), Estilo.UI_CONTORNO)
 		draw_rect(Rect2(3, 3, 94, 42), Estilo.PERGAMINHO)
 		draw_rect(Rect2(3, 39, 94, 6), Color("#c4ad80"))
-		var m := CartaVisual.icone("moeda")
+		var m := CartaVisual.icone("hud_moeda")
 		if m:
 			draw_texture_rect(m, Rect2(8, 8, 32, 32), false)
 		var cor := Color("#a8301f") if cara else Estilo.TINTA
@@ -484,7 +484,7 @@ class Medalha extends Control:
 		if tex == null:
 			tex = CartaVisual.icone(id)
 		if tex:
-			var lado := float(tex.get_width()) * 3.0
+			var lado := float(tex.get_width()) * (2.0 if tex.get_width() >= 32 else 3.0)
 			draw_texture_rect(tex, Rect2(c - Vector2(lado, lado) * 0.5, Vector2(lado, lado)), false)
 
 

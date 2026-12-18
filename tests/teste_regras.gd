@@ -19,6 +19,9 @@ func _init() -> void:
 	_falhar_o_limiar()
 	_feira()
 	_feiticos()
+	_combos()
+	_cartas_novas()
+	_estagios_e_acampamento()
 	_numeros()
 	print("== %d ok, %d falha%s ==" % [_ok, _falhas, "" if _falhas == 1 else "s"])
 	quit(1 if _falhas > 0 else 0)
@@ -43,10 +46,12 @@ func _por(r: Run, i: int, id: String) -> Casa:
 	return c
 
 
-## Roda a volta inteira. `combates`: lista de resultados para cada combate, na ordem.
+## Roda a volta inteira. `combates`: lista de resultados para cada combate, na ordem. `combos`: as regras do
+## GDD não têm combo (os testes do GDD rodam sem; _combos() confere os combos à parte).
 ## Devolve {"luz", "placar": [[B, F] depois de cada casa], "p": a procissão}.
-func _volta(r: Run, combates: Array = []) -> Dictionary:
+func _volta(r: Run, combates: Array = [], combos := false) -> Dictionary:
 	var p := r.nova_procissao()
+	p.combos = combos
 	p.iniciar()
 	var placar := []
 	var k := 0
@@ -208,5 +213,77 @@ func _numeros() -> void:
 	_confere(Cartas.numero(8000) == "8.000", "8.000 com ponto (%s)" % Cartas.numero(8000))
 	_confere(Cartas.numero(1234567) == "1,2 mi", "1,2 mi (%s)" % Cartas.numero(1234567))
 	_confere(Cartas.numero(18.0) == "18", "18 sem casa decimal (%s)" % Cartas.numero(18.0))
-	_confere(Cartas.CARTAS.size() == 40, "40 cartas na demo (%d)" % Cartas.CARTAS.size())
+	_confere(Cartas.CARTAS.size() == 44, "44 cartas na demo (%d)" % Cartas.CARTAS.size())
 	_confere(Cartas.AMULETOS.size() == 12, "12 amuletos na demo (%d)" % Cartas.AMULETOS.size())
+
+
+## COMBO: 4 cartas seguidas multiplicam o Fervor por 1,1; casa vazia quebra a corrente.
+func _combos() -> void:
+	var r := _run_sem_guia()
+	_por(r, 0, "rio")
+	_por(r, 1, "rio")
+	_por(r, 2, "vila")
+	_por(r, 3, "vila")
+	var com := _volta(r, [], true)
+	var sem := _volta(r, [], false)
+	var p: Procissao = com["p"]
+	_confere(p.combo_max == 4, "4 cartas seguidas fazem COMBO ×4 (deu %d)" % p.combo_max)
+	_confere(is_equal_approx(float(com["placar"][3][1]), float(sem["placar"][3][1]) * 1.1),
+		"COMBO ×4: Fervor ×1,1 (com %s, sem %s)" % [com["placar"][3][1], sem["placar"][3][1]])
+	var r2 := _run_sem_guia()
+	_por(r2, 0, "floresta")
+	_por(r2, 1, "floresta")
+	_por(r2, 3, "floresta")
+	_por(r2, 4, "floresta")
+	var p2: Procissao = _volta(r2, [], true)["p"]
+	_confere(p2.combo_max == 2, "casa vazia no meio quebra o combo (máximo %d)" % p2.combo_max)
+
+
+## As cartas novas: Vinhedo (Fervor por Vila vizinha), Ruínas (Brilho por casa devorada), Acampamento (Fervor
+## depois de Covil vencido) e Poço dos Desejos (Ouro; ×1,5 com 10+ Ouro).
+func _cartas_novas() -> void:
+	var r := _run_sem_guia()
+	_por(r, 0, "vila")
+	_por(r, 1, "vinhedo")
+	_por(r, 2, "vila")
+	var v := _volta(r)
+	# Vila: +3 (Fervor 4); Vinhedo: +5 Brilho e +2 Fervor (duas Vilas vizinhas): Fervor 6; Vila: 9
+	_confere(is_equal_approx(float(v["placar"][1][1]), 6.0), "Vinhedo entre duas Vilas: +2 Fervor (deu %s)" % v["placar"][1][1])
+	var r2 := _run_sem_guia()
+	r2.estrada[5].devorada = true
+	r2.estrada[9].devorada = true
+	_por(r2, 0, "ruinas")
+	var v2 := _volta(r2)
+	_confere(int(v2["placar"][0][0]) == 2 + 6, "Ruínas com 2 casas devoradas: 2 + 6 Brilho (deu %d)" % v2["placar"][0][0])
+	var r3 := _run_sem_guia()
+	_por(r3, 0, "goblins")
+	_por(r3, 1, "acampamento")
+	var v3 := _volta(r3, [["perfeito"]])
+	_confere(is_equal_approx(float(v3["placar"][1][1]), 1.0 + 2.0 + 3.0),
+		"Acampamento depois do Covil vencido: +2 e +3 Fervor (deu %s)" % v3["placar"][1][1])
+	var r4 := _run_sem_guia()
+	r4.ouro = 12
+	_por(r4, 0, "poco")
+	var v4 := _volta(r4)
+	_confere(is_equal_approx(float(v4["placar"][0][1]), 1.5) and r4.ouro == 13,
+		"Poço com 12 Ouro: ×1,5 Fervor e +1 Ouro (F %s, Ouro %d)" % [v4["placar"][0][1], r4.ouro])
+
+
+## Os Estágios (Run.ESTAGIOS) e o que o Acampamento põe na jornada.
+func _estagios_e_acampamento() -> void:
+	var r1 := Run.nova("mira", 7, {}, {"estagio": 1})
+	_confere(r1.limiar() == 70 and r1.lanternas == 4 and r1.ouro == Run.OURO_INICIO + 2,
+		"Estágio I: Limiar 70, 4 Lanternas, +2 Ouro (%d, %d, %d)" % [r1.limiar(), r1.lanternas, r1.ouro])
+	var r3 := Run.nova("mira", 7, {}, {"estagio": 3})
+	_confere(r3.limiar() == 115 and r3.estrada[13].devorada, "Estágio III: Limiar 115 e uma casa já devorada")
+	var r5 := Run.nova("mira", 7, {}, {"estagio": 5})
+	_confere(r5.lanternas == 2 and r5.limiar() == 150, "Estágio V: 2 Lanternas e Limiar 150")
+	var rm := Run.nova("mira", 7, {}, {"estagio": 2, "terreno": 2, "jogadas": 1, "ouro": 2, "redesenho": 1,
+		"amuleto": "lanterna_eterna"})
+	_confere(rm.estrada[1].id() == "floresta" and rm.estrada[5].id() == "trigo" and rm.estrada[9].vazia(),
+		"Terra Fértil 2: Floresta e Campo de Trigo já na estrada")
+	_confere(rm.ouro == Run.OURO_INICIO + 4, "Bolsa de Partida 2: +4 Ouro (%d)" % rm.ouro)
+	_confere(rm.tem_amuleto("lanterna_eterna") and rm.lanternas == 4, "amuleto de partida (Lanterna Eterna: 4 Lanternas)")
+	rm.comecar_etapa()
+	_confere(rm.jogadas == Run.JOGADAS + 1 and rm.redesenhos == Run.REDESENHOS + 1,
+		"Mãos Firmes e Olho de Cartógrafo: +1 jogada e +1 redesenho (%d, %d)" % [rm.jogadas, rm.redesenhos])

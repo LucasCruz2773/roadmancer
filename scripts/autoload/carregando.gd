@@ -287,8 +287,8 @@ class Tela extends Control:
 		var texto := "Carregando" + ".".repeat(1 + int(_t * 2.0) % 3)
 		draw_string(fn, Vector2(3, 902), texto, HORIZONTAL_ALIGNMENT_CENTER, tam.x, 30, Color("#0c0a10"))
 		draw_string(fn, Vector2(0, 899), texto, HORIZONTAL_ALIGNMENT_CENTER, tam.x, 30, Estilo.UI_OURO_CLARO)
-		var acesa := CartaVisual.icone("lanterna")
-		var apagada := CartaVisual.icone("lanterna_apagada")
+		var acesa := CartaVisual.icone("hud_lanterna")
+		var apagada := CartaVisual.icone("hud_lanterna_apagada")
 		var x0 := tam.x * 0.5 - (LANTERNAS - 1) * 36.0
 		for k in LANTERNAS:
 			var p := Vector2(x0 + k * 72.0, 944.0)
@@ -297,7 +297,7 @@ class Tela extends Control:
 				draw_circle(p, 30.0 * luz, Color(1.0, 0.75, 0.35, 0.12))
 			var tex := acesa if ok else apagada
 			if tex:
-				draw_texture_rect(tex, Rect2(p - Vector2(24, 24), Vector2(48, 48)), false)
+				draw_texture_rect(tex, Rect2(p - Vector2(32, 32), Vector2(64, 64)), false)
 		# a dica num retalho de pergaminho
 		if dica != "":
 			var fonte := Estilo.fonte()

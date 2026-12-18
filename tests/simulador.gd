@@ -12,6 +12,8 @@ func _init() -> void:
 	var runs := int(_arg("--runs=", "100"))
 	var taxa_aparo := float(_arg("--aparo=", "0.45"))
 	var guia := _arg("--guia=", "mira")
+	var estagio := int(_arg("--estagio=", "2"))
+	var combos := _arg("--combos=", "1") != "0"
 	var chegou := []
 	chegou.resize(Run.ETAPAS + 2)
 	chegou.fill(0)
@@ -20,7 +22,8 @@ func _init() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	for k in runs:
-		var r := Run.nova(guia, 1000 + k, {"arena_templo_moinho": true, "dragao": true, "po_pacto": true, "arvore": true})
+		var r := Run.nova(guia, 1000 + k, {"arena_templo_moinho": true, "dragao": true, "po_pacto": true, "arvore": true},
+			{"estagio": estagio})
 		var etapas_jogadas := 0
 		var vistas := {}
 		while etapas_jogadas < 12:
@@ -31,6 +34,7 @@ func _init() -> void:
 			var contrib: Array[float] = []
 			for v in r.voltas_da_etapa():
 				var p := r.nova_procissao()
+				p.combos = combos
 				p.iniciar()
 				while not p.acabou_o_laco():
 					p.passo()
@@ -63,7 +67,8 @@ func _init() -> void:
 			r.abrir_feira()
 			_comprar(r)
 			r.avancar_etapa()
-	print("== simulador: %d jornadas com %s, aparo perfeito em %d%% dos golpes ==" % [runs, guia, int(taxa_aparo * 100)])
+	print("== simulador: %d jornadas com %s, Estágio %d, aparo perfeito em %d%% dos golpes, combos %s ==" % [runs, guia,
+		estagio, int(taxa_aparo * 100), "sim" if combos else "não"])
 	for e in range(1, Run.ETAPAS + 1):
 		var l: Array = luz_por_etapa.get(e, [])
 		var media := 0.0
@@ -74,7 +79,7 @@ func _init() -> void:
 		var mediana: float = float(l[l.size() / 2]) if not l.is_empty() else 0.0
 		print("  %s: chegaram %3d%% · Luz média %8s · mediana %8s · Limiar %s" % [
 			"Guardião" if e == Run.ETAPAS else "Etapa %d" % e, int(100.0 * chegou[e] / runs), Cartas.numero(media),
-			Cartas.numero(mediana), Cartas.numero(Run.LIMIARES[e - 1])])
+			Cartas.numero(mediana), Cartas.numero(int(round(Run.LIMIARES[e - 1] * float(Run.ESTAGIOS[estagio - 1]["limiar"]))))])
 	print("  vitórias: %d%%" % int(100.0 * vitorias / runs))
 	quit()
 

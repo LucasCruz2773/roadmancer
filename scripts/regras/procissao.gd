@@ -35,6 +35,14 @@ var covis_vencidos := 0
 var constelacoes: Array[String] = [] ## as que já dispararam nesta volta
 var contribuicao: Array[float] = [] ## o quanto cada casa rendeu (a Bruma devora a mais fraca)
 var disparos_total := 0 ## para a escada sonora: cada disparo é a próxima nota
+## COMBO: cartas que disparam uma atrás da outra, sem casa vazia, calada ou devorada no meio. A cada 4 seguidas
+## o Fervor multiplica: ×1,1 no 4, ×1,2 no 8, ×1,3 no 12, ×1,4 no 16 (a estrada cheia de cartas rende ×2,4).
+## `combos` = false volta às regras do GDD (o teste confere o exemplo do GDD sem eles).
+const COMBO_PASSO := 4
+const COMBO_MULT := 0.1
+var combos := true
+var combo := 0
+var combo_max := 0
 
 var _eventos: Array = []
 var _bonus_brilho := {} ## casa -> +Brilho pendente (Rio)
@@ -210,7 +218,7 @@ func _dados_covil(i: int) -> Dictionary:
 	var c: Casa = run.estrada[i]
 	var id := c.id_efetivo()
 	var d := Cartas.dados(id)
-	var forca: int = d["forca"]
+	var forca: int = int(d["forca"]) + int(run.dados_estagio().get("forca", 0))
 	if id == "lobos":
 		forca += c.voltas
 	var golpes: int = d["golpes"] + _vizinhas(i, "arena")
@@ -296,11 +304,18 @@ func _disparar_casa(i: int) -> void:
 		var c: Casa = run.estrada[i]
 		var motivo := "devorada" if c.devorada else ("cinzas" if c.cinzas else "silenciada")
 		_ev({"tipo": "silencio", "casa": i, "motivo": motivo})
+		_quebrar_combo(i)
 		return
 	_disparou[i] = true
 	var vezes := _vezes(i)
+	var antes := disparos_total
 	for k in vezes:
 		_disparar(i, "" if k == 0 else "de_novo")
+	# o combo: só carta conta (casa vazia quebra), e a carta tem que ter disparado de verdade
+	if (run.estrada[i] as Casa).id_efetivo() != "" and disparos_total > antes:
+		_somar_combo(i)
+	else:
+		_quebrar_combo(i)
 	var id := (run.estrada[i] as Casa).id_efetivo()
 	if id == "moinho":
 		for j in _vizinhos(i):
@@ -314,6 +329,26 @@ func _disparar_casa(i: int) -> void:
 
 func _depois_da_casa(i: int) -> void:
 	_conferir_constelacoes(i)
+
+
+func _somar_combo(i: int) -> void:
+	if not combos:
+		return
+	combo += 1
+	combo_max = maxi(combo_max, combo)
+	var marco := combo % COMBO_PASSO == 0
+	var m := 1.0 + COMBO_MULT * float(combo / COMBO_PASSO) if marco else 1.0
+	_ev({"tipo": "combo", "casa": i, "n": combo, "marco": marco, "mult": m})
+	if marco:
+		_mult(m, "combo", i)
+
+
+func _quebrar_combo(i: int) -> void:
+	if not combos:
+		return
+	if combo > 0:
+		_ev({"tipo": "combo", "casa": i, "n": 0, "marco": false, "fervor": 0.0, "quebrou": combo})
+	combo = 0
 
 
 ## Quantas vezes a casa dispara nesta volta.
@@ -431,6 +466,21 @@ func _efeito(i: int, id: String, motivo: String) -> Dictionary:
 			_ev({"tipo": "fonte", "casa": i, "resultado": resultado})
 		"obelisco":
 			ef["mult"] *= 1.0 + constelacoes.size()
+		"vinhedo":
+			ef["fervor"] += _nf(i, 1.0) * _vizinhas(i, "vila")
+		"poco":
+			ef["ouro"] += 1
+			if run.ouro >= 10:
+				ef["mult"] *= _nm(i, 1.5)
+		"acampamento":
+			if i > 0 and _venceu.get(i - 1, false):
+				ef["fervor"] += _nf(i, 3.0)
+		"ruinas":
+			var devoradas := 0
+			for c2: Casa in run.estrada:
+				if c2.devorada:
+					devoradas += 1
+			ef["brilho"] += _n(i, 3) * devoradas
 	return ef
 
 
