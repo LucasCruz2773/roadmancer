@@ -32,8 +32,8 @@ Carregando="*res://scripts/autoload/carregando.gd"
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/size/mode=3
-window/size/mode.editor=2
 window/stretch/mode="canvas_items"
+window/size/mode.editor=2
 
 [dotnet]
 
