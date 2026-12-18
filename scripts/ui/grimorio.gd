@@ -55,7 +55,7 @@ const CAPITULOS := [
 		"texto": "Coisas raras e antigas que dobram as regras da estrada."},
 	{"titulo": "Feitiços", "tipo": 4, "icone": "t_feitico", "cor": Color("#335f9a"),
 		"texto": "Lançados da mão, antes da caravana partir. Não ocupam casa."},
-	{"titulo": "Amuletos", "tipo": -1, "icone": "amuleto_lanterna_eterna", "cor": Color("#7d6422"),
+	{"titulo": "Amuletos", "tipo": -1, "icone": "lanterna", "cor": Color("#7d6422"),
 		"texto": "Comprados na Feira. Ficam com a caravana a jornada inteira."},
 ]
 
@@ -453,19 +453,19 @@ func _numeros(id: String) -> HBoxContainer:
 	var d := Cartas.dados(id)
 	var itens := []
 	if d.has("brilho"):
-		itens.append(["brilho", "%+d" % int(d["brilho"]), Color("#f3d27a")])
+		itens.append(["hud_brilho", "%+d" % int(d["brilho"]), Color("#f3d27a")])
 	if d.has("fervor"):
-		itens.append(["chama", "%+d" % int(d["fervor"]), Color("#ff8a5a")])
+		itens.append(["hud_fervor", "%+d" % int(d["fervor"]), Color("#ff8a5a")])
 	if d.has("mult"):
-		itens.append(["chama", "×" + String.num(float(d["mult"]), 2).replace(".", ","), Color("#ff8a5a")])
+		itens.append(["hud_fervor", "×" + String.num(float(d["mult"]), 2).replace(".", ","), Color("#ff8a5a")])
 	if d.has("forca"):
-		itens.append(["forca", str(int(d["forca"])), OSSO])
+		itens.append(["hud_forca", str(int(d["forca"])), OSSO])
 	if d.has("golpes"):
-		itens.append(["golpe", str(int(d["golpes"])), Color("#e0645a")])
+		itens.append(["hud_golpe", str(int(d["golpes"])), Color("#e0645a")])
 	for it in itens:
 		var par := HBoxContainer.new()
 		par.add_theme_constant_override("separation", 4)
-		par.add_child(Estilo.icone(String(it[0]), 30))
+		par.add_child(Estilo.icone(String(it[0]), 32))
 		par.add_child(Estilo.rotulo_sombra(String(it[1]), Estilo.F_NORMAL, it[2], true))
 		h.add_child(par)
 	return h
@@ -788,7 +788,7 @@ class Miniatura extends Control:
 					var y := float((k * 31 + 5) % int(arte.size.y / 3.0)) * 3.0
 					Grimorio._px(self, Rect2(arte.position + Vector2(x, y), Vector2(3, 3)), Color(0.8, 0.85, 1.0, 0.35))
 			if _icone:
-				var lado := float(_icone.get_width()) * 3.0
+				var lado := float(_icone.get_width()) * (2.0 if _icone.get_width() >= 32 else 3.0)
 				draw_texture_rect(_icone, Rect2((arte.get_center() - Vector2(lado, lado) * 0.5).floor(), Vector2(lado, lado)),
 					false, escuro)
 		elif ArteCartas.pronta(id):
@@ -849,7 +849,7 @@ class Medalhao extends Control:
 				[123.0, Color("#2a1416")], [100.0, Color("#331a1d")]]:
 			_disco(c, float(anel[0]), anel[1])
 		if icone:
-			var lado := float(icone.get_width()) * 8.0
+			var lado := float(icone.get_width()) * (6.0 if icone.get_width() >= 32 else 8.0)
 			draw_texture_rect(icone, Rect2(c - Vector2(lado, lado) * 0.5, Vector2(lado, lado)), false)
 
 	## Um disco em degraus de 3 px (sem borda lisa).

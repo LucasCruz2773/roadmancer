@@ -122,7 +122,7 @@ func _jornada_salva() -> Control:
 			if x is Dictionary:
 				d = x
 	if d.is_empty():
-		h.add_child(Estilo.icone("lanterna_apagada", 48))
+		h.add_child(Estilo.icone("hud_lanterna_apagada", 64))
 		var nada := Painel.texto("Nenhuma jornada em andamento. JOGAR começa uma nova.", Estilo.F_NORMAL, Painel.TEXTO_SUAVE)
 		nada.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nada.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
