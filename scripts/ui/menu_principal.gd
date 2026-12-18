@@ -1,60 +1,24 @@
 extends Control
-## A tela de início, bem minimalista: no escuro, só o logo (feito no Aseprite; o O de ROAD é uma lanterna). A
-## luz nasce na lanterna e enche as letras, de dentro para fora; quando o logo está cheio, uma onda de brilho
-## passa por ele de tempos em tempos e aparece "aperte qualquer tecla". Apertando, o logo sobe e o menu aparece
+## A tela de início, bem minimalista: no escuro, só o logo (LogoDeLuz: o O de ROAD é uma lanterna). A luz que
+## encheu o logo é a do carregamento (Carregando), então o login já abre com ele cheio, no mesmo lugar: uma
+## onda de brilho passa por ele de tempos em tempos e aparece "aperte qualquer tecla". Apertando, o logo sobe e
+## o menu aparece (quem volta de uma jornada cai direto no menu)
 ## embaixo: JOGAR (a escolha do guia), CONTINUAR (a jornada salva, do começo da última Etapa), ACAMPAMENTO (as
 ## Centelhas: o que se compra fora da jornada), DIÁRIO (recordes e desbloqueios), GRIMÓRIO (o livro escuro com
 ## todas as cartas), OPÇÕES e SAIR. As telas de cada um abrem por cima (escurecida) e voltam para o menu.
 
-const LOGO := preload("res://assets/ui/logo_sheet.png")
-const LOGO_QUADROS := 8
-const LOGO_MS := 100.0
-const LOGO_ESCALA := 6.0 ## o pixel do logo vale 2 pixels da interface
-const LANTERNA_NO_LOGO := Vector2(25, 16) ## o meio da chama da lanterna (o O de ROAD), em pixels do logo
-const LOGO_Y_LOGIN := 402.0
 const LOGO_Y_MENU := 96.0
 const GUIAS := ["mira", "corvin", "morwen"]
 const ALTURA_ENTRADA := 54
-const SHADER_LUZ := """
-shader_type canvas_item;
-// O logo se enche de luz a partir da lanterna: dentro do raio, a cor dele; fora, quase apagado; na frente da
-// luz, uma faixa mais clara; depois de cheio, uma onda de brilho passa de vez em quando. Tudo no passo do pixel
-// do logo, sem borda lisa.
-uniform float raio = 0.0;
-uniform float onda = -100.0;
-uniform vec2 centro = vec2(150.0, 96.0);
-uniform float pixel = 6.0;
-varying vec2 local;
-void vertex() {
-	local = VERTEX;
-}
-void fragment() {
-	vec4 c = texture(TEXTURE, UV);
-	vec2 p = floor(local / pixel) * pixel + pixel * 0.5;
-	float d = distance(p, centro);
-	float aceso = step(d, raio);
-	vec3 apagado = c.rgb * 0.08 + vec3(0.015, 0.012, 0.025);
-	vec3 cor = mix(apagado, c.rgb, aceso);
-	float frente = step(raio - pixel * 3.0, d) * aceso;
-	cor = mix(cor, vec3(1.0, 0.93, 0.72), frente * 0.55);
-	float brilho = step(abs(d - onda), pixel * 1.5) * aceso;
-	cor += vec3(0.35, 0.28, 0.15) * brilho;
-	COLOR = vec4(cor, c.a);
-}
-"""
 
-var _logo: TextureRect
-var _atlas: AtlasTexture
-var _mat_logo: ShaderMaterial
+var _logo: LogoDeLuz
 var _t := 0.0
 var _menu: PanelContainer
 var _escuro: ColorRect
 var _tela: Control
 var _fundo: FundoLogin
 var _aperte: Label
-var _fase := "login" ## login (o logo enchendo de luz) -> menu
-var _raio := 0.0
-var _onda_t := 0.0
+var _fase := "login" ## login (o logo cheio, "aperte qualquer tecla") -> menu
 
 
 func _ready() -> void:
@@ -85,21 +49,15 @@ func _ready() -> void:
 	rodape.position = Vector2(30, 1040)
 	add_child(rodape)
 	_avisar_pronto()
-	_acender_logo()
 	var pasta := Entrada.argumento("--captura=")
+	if Jogo.passou_login and pasta == "":
+		_entrar(false)
+	else:
+		get_tree().create_timer(0.9).timeout.connect(func() -> void:
+			if _fase == "login":
+				create_tween().tween_property(_aperte, "modulate:a", 1.0, 0.5))
 	if pasta != "":
 		_capturar(pasta)
-
-
-## A luz nasce na lanterna e enche o logo (depois, "aperte qualquer tecla").
-func _acender_logo() -> void:
-	_raio = 14.0
-	var t := create_tween()
-	t.tween_interval(0.6)
-	t.tween_property(self, "_raio", 760.0, 2.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	t.tween_callback(func() -> void:
-		if _fase == "login":
-			create_tween().tween_property(_aperte, "modulate:a", 1.0, 0.5))
 
 
 func _input(event: InputEvent) -> void:
@@ -112,18 +70,24 @@ func _input(event: InputEvent) -> void:
 		_entrar()
 
 
-## Da tela de login para o menu: o logo termina de acender (se faltava), sobe, e o menu aparece embaixo.
-func _entrar() -> void:
+## Da tela de login para o menu: o logo sobe e o menu aparece embaixo (`animar` false: já no lugar, para quem
+## volta de uma jornada).
+func _entrar(animar := true) -> void:
 	if _fase != "login":
 		return
 	_fase = "menu"
+	Jogo.passou_login = true
+	_menu.visible = true
+	if not animar:
+		_aperte.modulate.a = 0.0
+		_logo.position.y = LOGO_Y_MENU
+		_fundo.subiu = 1.0
+		return
 	Som.efeito("ui_clique")
 	var t := create_tween().set_parallel()
-	t.tween_property(self, "_raio", 760.0, 0.3)
 	t.tween_property(_aperte, "modulate:a", 0.0, 0.2)
 	t.tween_property(_logo, "position:y", LOGO_Y_MENU, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_property(_fundo, "subiu", 1.0, 0.55)
-	_menu.visible = true
 	_menu.modulate.a = 0.0
 	t.tween_property(_menu, "modulate:a", 1.0, 0.4).set_delay(0.3)
 
@@ -141,10 +105,12 @@ func _capturar(pasta: String) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(pasta.path_join(nome + ".png"))
 		print("captura: ", nome)
-	# o login: o logo se enchendo de luz, cheio; depois o menu
-	await get_tree().create_timer(1.5).timeout
+	# o login: o logo enchendo (como no carregamento), cheio com "aperte qualquer tecla"; depois o menu
+	_logo.raio = 330.0
+	await get_tree().create_timer(0.4).timeout
 	await foto.call("m00_login_enchendo")
-	await get_tree().create_timer(2.2).timeout
+	_logo.raio = LogoDeLuz.CHEIO
+	await get_tree().create_timer(1.4).timeout
 	await foto.call("m00_login")
 	_entrar()
 	await get_tree().create_timer(1.0).timeout
@@ -186,43 +152,16 @@ func _capturar(pasta: String) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	var q := int(_t * 1000.0 / LOGO_MS) % LOGO_QUADROS
-	_atlas.region = Rect2(q * _largura_logo(), 0, _largura_logo(), LOGO.get_height())
-	_mat_logo.set_shader_parameter("raio", _raio)
-	# cheio, uma onda de brilho sai da lanterna de 5 em 5 segundos
-	if _raio >= 750.0:
-		_onda_t += delta
-		_mat_logo.set_shader_parameter("onda", fmod(_onda_t, 5.0) * 420.0 - 40.0)
-	_fundo.luz = clampf(_raio / 760.0, 0.0, 1.0)
-	_fundo.centro = _logo.position + LANTERNA_NO_LOGO * LOGO_ESCALA
+	_fundo.luz = _logo.luz()
+	_fundo.centro = _logo.lanterna_na_tela()
 	if _fase == "login" and _aperte.modulate.a > 0.5:
 		_aperte.modulate.a = 0.65 + 0.35 * sin(_t * 3.0)
 
 
-func _largura_logo() -> float:
-	return float(LOGO.get_width()) / LOGO_QUADROS
-
-
 func _montar_logo() -> void:
-	_atlas = AtlasTexture.new()
-	_atlas.atlas = LOGO
-	_atlas.region = Rect2(0, 0, _largura_logo(), LOGO.get_height())
-	_logo = TextureRect.new()
-	_logo.texture = _atlas
-	_logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_logo.stretch_mode = TextureRect.STRETCH_SCALE
-	var tam := Vector2(_largura_logo(), LOGO.get_height()) * LOGO_ESCALA
-	_logo.size = tam
-	_logo.position = Vector2(floorf((1920.0 - tam.x) * 0.5 / 3.0) * 3.0, LOGO_Y_LOGIN)
-	var sh := Shader.new()
-	sh.code = SHADER_LUZ
-	_mat_logo = ShaderMaterial.new()
-	_mat_logo.shader = sh
-	_mat_logo.set_shader_parameter("centro", LANTERNA_NO_LOGO * LOGO_ESCALA)
-	_mat_logo.set_shader_parameter("pixel", LOGO_ESCALA)
-	_logo.material = _mat_logo
-	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_logo = LogoDeLuz.new()
+	_logo.raio = LogoDeLuz.CHEIO
+	_logo.brilhar = true
 	add_child(_logo)
 
 

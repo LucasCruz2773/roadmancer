@@ -12,6 +12,7 @@ const ARQUIVO := "user://progresso.cfg"
 const ARQUIVO_JORNADA := "user://jornada.sav"
 
 var run: Run
+var passou_login := false ## já apertou a tecla do login nesta sessão (voltando da jornada, vai direto ao menu)
 var progresso := {
 	"corvin": false, ## vencer a Etapa 1 com a Mira
 	"arena_templo_moinho": false, ## vencer a Etapa 3 pela primeira vez
@@ -57,8 +58,8 @@ var preferencias := {
 
 func _ready() -> void:
 	carregar()
-	# rodando pelo editor (F5), a janela fica como abriu (em janela, na frente): a tela cheia do Mac troca de
-	# mesa e parecia que o jogo minimizava. O jogo exportado abre em tela cheia (a preferência vale).
+	# rodando pelo editor (F5), a janela fica como abriu (maximizada, numa janela própria, na frente): a tela
+	# cheia do Mac troca de mesa e parecia que o jogo minimizava. O jogo exportado abre em tela cheia.
 	_aplicar_preferencias(not OS.has_feature("editor"))
 
 

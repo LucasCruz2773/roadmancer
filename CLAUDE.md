@@ -29,10 +29,11 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
   trocam a página, P testa o pop-up).
 - Autoloads: `Entrada` (ações de teclado/controle; modo de teste; tela cheia), `Som` (escada sonora
   pentatônica e efeitos), `Jogo` (a run atual, o progresso e as opções em `user://progresso.cfg`, a jornada
-  salva em `user://jornada.sav`), `Carregando` (a tela de carregamento: troque de cena com
+  salva em `user://jornada.sav`), `Carregando` (a tela de carregamento é o logo se enchendo de luz, `LogoDeLuz`: troque de cena com
   `Carregando.ir_para(cena)` e, na cena nova, chame `Carregando.pronto()` quando o primeiro quadro estiver
   pronto), `MCPRuntime` (plugin MCP). O boot usa `assets/ui/splash.png` (gerada por
-  `tools/splash_roadmancer.lua`) e o fundo padrão é a noite (`#0a1116`), nunca o cinza do Godot.
+  `tools/splash_roadmancer.lua`: o logo apagado, só a chama acesa, no lugar do carregamento) e o fundo padrão é
+  a noite, nunca o cinza do Godot.
 
 ### Regras (scripts/regras, sem tela)
 - `Cartas` (`cartas.gd`): as 44 cartas (as 40 do GDD e Vinhedo, Ruínas Antigas, Acampamento e Poço dos
@@ -52,8 +53,9 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
 - O mundo 3D renderiza num SubViewport de 640x360 ampliado 3x (pixel de verdade); a interface é desenhada
   para 1920x1080 com "pixel" de 3 px (cartas: 2 px). Zoom = distância da câmera (`CameraDiorama.aproximar`),
   nunca o tamanho do pixel. O jogo exportado abre em tela cheia (F11 / Alt+Enter alternam); rodando pelo editor
-  (F5) abre em janela, na frente e com foco (`window/size/mode.editor=0`): a tela cheia do Mac troca de mesa e,
-  com o Stage Manager, parecia que o jogo minimizava.
+  (F5) abre maximizado numa janela própria, na frente e com foco (`window/size/mode.editor=2`; maximizado o
+  editor não embute o jogo na aba Game): a tela cheia do Mac troca de mesa e, com o Stage Manager, parecia que o
+  jogo minimizava.
 - `CameraDiorama`: perspectiva de lente fechada (30°), 41° para baixo, **olhando a ilha de frente** (giro 0: a
   estrada corre de lado e para cima/baixo na tela, como os sprites da equipe foram desenhados), gira 90° com
   Q/E, tilt-shift (DOF),
@@ -116,8 +118,9 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
   `Estilo.kit()`, `Estilo.moldura()` e `Estilo.botao()`. `Painel` (`scripts/ui/painel.gd`): as peças das telas
   escuras (títulos de ouro, entradas do menu, chave, régua). O tema global (`assets/ui/tema.tres`, feito por
   `tools/gerar_tema.gd`) põe a fonte de pixel e a dica do mouse em pergaminho.
-- Tela de início (login), bem minimalista: no escuro, só o logo; a luz nasce na lanterna (o O de ROAD) e
-  enche as letras (shader no `menu_principal.gd`); "aperte qualquer tecla" e o menu aparece embaixo (JOGAR,
+- Tela de início (login), bem minimalista: no escuro, só o logo (`LogoDeLuz`, `scripts/ui/logo_de_luz.gd`);
+  a luz nasce na lanterna (o O de ROAD) e enche as letras durante o carregamento, então o login já abre com o
+  logo cheio; "aperte qualquer tecla" e o menu aparece embaixo (voltando de uma jornada, direto no menu) (JOGAR,
   CONTINUAR, ACAMPAMENTO, DIÁRIO, GRIMÓRIO, OPÇÕES, SAIR). `Acampamento` (`scripts/ui/acampamento.gd`): as
   Centelhas compram melhorias para sempre (`Jogo.MELHORIAS`) e um amuleto para levar na próxima jornada. Telas: `EscolhaGuia` (retratos, habilidade, baralho inicial), `Diario`
   (recordes, desbloqueios com quanto falta, a jornada salva), `TelaOpcoes`, e o `Grimorio` — o único livro:
