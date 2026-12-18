@@ -26,6 +26,7 @@ var _zoom := 1 ## índice em CameraDiorama.DISTANCIAS (0 = perto)
 var _velocidade := 1.0
 var _pulando := false
 var _estado := ""
+var _na_feira := false ## a Feira aberta: a câmera não gira
 var _carta: CartaVisual
 var _alvos: Array = []
 var _habilidade := false
@@ -96,6 +97,21 @@ func _ready() -> void:
 	await arte.preparar(Cartas.CARTAS.keys())
 	Carregando.pronto()
 	if _pasta != "":
+		var fim := Entrada.argumento("--fim=")
+		if fim != "":
+			# bancada do fim da jornada: uma estrada montada e a cena de vitória ou de derrota
+			for i in [1, 2, 3, 5, 6, 8, 10, 12, 14]:
+				run.estrada[i].por(run.nova_carta(["floresta", "trigo", "vila", "rio", "vila", "mercado", "floresta", "trigo", "lobos"][[1, 2, 3, 5, 6, 8, 10, 12, 14].find(i)]))
+			tabuleiro.mostrar_tudo(run.estrada)
+			if fim == "derrota":
+				run.lanternas = 0
+			_atualizar_tela()
+			await get_tree().create_timer(0.8).timeout
+			_fim(fim == "vitoria")
+			for k in 4:
+				await get_tree().create_timer(0.9).timeout
+				await _print("f%d_%s" % [k + 1, fim])
+			return
 		if Entrada.argumento("--teste-mouse") != "" or "--teste-mouse" in OS.get_cmdline_user_args():
 			_teste_mouse()
 		else:
@@ -222,6 +238,10 @@ func _pedir_partida() -> void:
 # ======================================================================
 
 func _unhandled_input(event: InputEvent) -> void:
+	# na Feira a câmera não gira: a barraca e o mercador ficam sempre de frente para quem compra
+	if (event.is_action_pressed("girar_esquerda") or event.is_action_pressed("girar_direita")) and _na_feira:
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("girar_esquerda"):
 		tabuleiro.camera.girar(-1)
 	elif event.is_action_pressed("girar_direita"):
@@ -789,6 +809,11 @@ func _animar(eventos: Array) -> void:
 			"bonus":
 				_mostrar_bonus(ev)
 				await _espera(0.3 / _velocidade)
+			"combo":
+				hud.combo(int(ev["n"]), bool(ev["marco"]))
+				if bool(ev["marco"]):
+					Som.efeito("coro", -8.0, 1.0 + 0.08 * (int(ev["n"]) / 4))
+					tabuleiro.pulsar(int(ev["casa"]), Color("#ffe49a"), 0.25)
 			"constelacao":
 				await _mostrar_constelacao(ev)
 				_passo = PASSO_INICIAL
@@ -885,14 +910,14 @@ func _mostrar_disparo(ev: Dictionary) -> void:
 		hud.pipoca(("+%d" if o > 0 else "%d") % o + " OURO", _tela_da_casa(i) - Vector2(0, 80), Estilo.OURO, Estilo.F_NORMAL)
 		Som.efeito("moeda")
 	hud.placar(ev["B"], ev["F"], qual)
-	hud.luz(float(ev["B"]) * float(ev["F"]))
+	hud.luz(floorf(float(ev["B"]) * float(ev["F"])))
 	_atualizar_tela()
 	tabuleiro.fogueira.definir_fervor(ev["F"])
 
 
 const NOMES_BONUS := {"triade": "TRÍADE", "cacada": "CAÇADA", "completa": "ESTRADA COMPLETA", "arco": "ARCO-ÍRIS",
 	"rota": "ROTA COMERCIAL", "impeto": "ÍMPETO", "coroa": "COROA", "pacto": "PACTO DA BRUMA", "desfile": "DESFILE",
-	"tambor": "TAMBOR", "salto": "SALTO", "espantalho": "SALTO", "derrota": "DERROTA"}
+	"tambor": "TAMBOR", "salto": "SALTO", "espantalho": "SALTO", "derrota": "DERROTA", "combo": "COMBO"}
 
 
 func _mostrar_bonus(ev: Dictionary) -> void:
@@ -919,7 +944,7 @@ func _mostrar_bonus(ev: Dictionary) -> void:
 	var pos := _tela_da_casa(c) - Vector2(0, 120) if c >= 0 else Vector2(960, 520)
 	hud.pipoca(texto, pos, Estilo.FERVOR_CLARO if m > 1.0 else Estilo.BRILHO_CLARO, Estilo.F_MEDIA)
 	hud.placar(ev["B"], ev["F"], "fervor")
-	hud.luz(float(ev["B"]) * float(ev["F"]))
+	hud.luz(floorf(float(ev["B"]) * float(ev["F"])))
 	_atualizar_tela()
 	tabuleiro.fogueira.definir_fervor(ev["F"])
 
@@ -1088,6 +1113,8 @@ func _feira() -> void:
 		_mercador = false
 	var f := Feira.new()
 	add_child(f)
+	_na_feira = true
+	f.tree_exited.connect(func() -> void: _na_feira = false)
 	mao.esconder(true)
 	f.abrir(run, tabuleiro, hud)
 	Som.efeito("moeda", -6.0)
@@ -1107,15 +1134,25 @@ func _feira() -> void:
 
 func _fim(vitoria: bool) -> void:
 	Jogo.apagar_jornada()
+	if vitoria:
+		await _cena_vitoria()
+	else:
+		await _cena_derrota()
 	var v := _painel_base("Vitória! O Espantalho Faminto caiu" if vitoria else "Fim da jornada",
 		Estilo.OURO.lightened(0.4) if vitoria else Estilo.PAPEL)
 	if vitoria:
-		Som.efeito("fanfarra")
 		v.add_child(Estilo.rotulo("Lume segue viagem. A Estrada Sem Fim abre na próxima versão.", Estilo.F_NORMAL))
 	else:
 		v.add_child(Estilo.rotulo("A última Lanterna se apagou na Etapa %d." % run.etapa, Estilo.F_NORMAL))
 	_linha(v, "luz", "Maior Luz da jornada: %s" % Cartas.numero(run.recorde_luz))
 	_linha(v, "escudo", "Covis vencidos: %d" % run.covis_vencidos)
+	var fim := Jogo.registrar_fim(run, vitoria)
+	v.add_child(Estilo.rotulo("+%d Centelhas  (você tem %d; gaste no Acampamento)" % [int(fim["centelhas"]), int(fim["total"])],
+		Estilo.F_NORMAL, Color("#2f5a8a")))
+	if int(fim["estagio_novo"]) > 0:
+		var e: Dictionary = Run.ESTAGIOS[int(fim["estagio_novo"]) - 1]
+		v.add_child(Estilo.rotulo("Liberado: Estágio %s · %s" % [Grimorio._romano(int(fim["estagio_novo"])), String(e["nome"])],
+			Estilo.F_NORMAL, Estilo.FERVOR))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 20)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1131,6 +1168,100 @@ func _fim(vitoria: bool) -> void:
 	if _pasta != "":
 		await _print("p20_fim")
 		get_tree().quit()
+
+
+# ======================================================================
+# vitória e derrota (o fim da jornada, antes do painel)
+# ======================================================================
+
+## Vitória: a caravana comemora, a Fogueira vira uma coluna de luz, um anel dourado varre a ilha e empurra a
+## Bruma, fogos de faísca estouram por cima e os raios de sol giram atrás da faixa.
+func _cena_vitoria() -> void:
+	var car := tabuleiro.caravana
+	var cam := tabuleiro.camera
+	cam.focar(car.global_position.lerp(Vector3.ZERO, 0.5) + Vector3(0, 0.4, 0), 19.0)
+	Som.efeito("fanfarra")
+	tabuleiro.fogueira.explodir()
+	tabuleiro.bruma_recua()
+	tabuleiro._anel(Vector3(0, 0.2, 0), Color(1.0, 0.86, 0.5, 1.0), 1.0, 22.0, 1.6)
+	car.comemorar()
+	var raios := RaiosDeVitoria.new()
+	add_child(raios)
+	hud.faixa("VITÓRIA!", Estilo.OURO, 2.6, Estilo.F_ENORME, "A Bruma recua de vez. Lume segue viagem.")
+	var cores := [Color("#ffd27a"), Color("#fff6d8"), Color("#9fe8ff"), Color("#ff9a3a"), Color("#c89af0")]
+	var lugares := [Vector3(-2.5, 3.2, -1.0), Vector3(2.2, 3.6, -0.5), Vector3(0.0, 4.2, -2.0), Vector3(-1.2, 3.0, 1.2),
+		Vector3(2.8, 2.8, 1.5), Vector3(-3.0, 3.8, -2.5), Vector3(1.0, 4.4, 0.5)]
+	for k in lugares.size():
+		Efeitos.faiscas(tabuleiro, lugares[k], cores[k % cores.size()], 40)
+		if k % 2 == 0:
+			car.comemorar()
+			Efeitos.brasas(tabuleiro, Vector3(0, 0, 0))
+		Som.efeito("moeda", -8.0, 1.0 + 0.1 * k)
+		await get_tree().create_timer(0.35).timeout
+	await get_tree().create_timer(0.9).timeout
+	raios.sumir()
+	cam.voltar()
+
+
+## Derrota: a Bruma engole a ilha. A onda de névoa fecha no meio, a luz cai até a brasa, a Fogueira quase
+## apaga, a escolta cai de joelhos e o cavalo empina; a tela escurece pelas bordas.
+func _cena_derrota() -> void:
+	var car := tabuleiro.caravana
+	var cam := tabuleiro.camera
+	Som.efeito("lanterna_apaga")
+	hud.faixa("A BRUMA VENCEU", Estilo.BRUMA, 2.8, Estilo.F_ENORME, "A última Lanterna se apagou.")
+	Efeitos.onda_de_bruma(tabuleiro, Vector3.ZERO, 7.5, 1.2, 2.2)
+	cam.tremer(0.1)
+	car.ferida()
+	var t := create_tween().set_parallel()
+	t.tween_method(tabuleiro._nevoa_forca, 1.0, 3.2, 2.6)
+	t.tween_property(tabuleiro.lua, "light_energy", 0.05, 2.6)
+	t.tween_property(tabuleiro.ambiente, "ambient_light_energy", 0.05, 2.6)
+	t.tween_property(tabuleiro.fogueira, "_energia_base", 0.3, 2.2)
+	tabuleiro.fogueira.definir_fervor(0.0)
+	var sombra := ColorRect.new()
+	sombra.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sombra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sombra.color = Color(0.02, 0.02, 0.04, 0.0)
+	add_child(sombra)
+	move_child(sombra, _container.get_index() + 1)
+	t.tween_property(sombra, "color:a", 0.45, 2.6)
+	cam.focar(car.posicao_escolta() + Vector3(0, 0.5, 0), 17.0)
+	await get_tree().create_timer(0.6).timeout
+	car.escolta.tocar("ferido", false, "ferido")
+	car.escolta.ritmo = 0.4
+	await get_tree().create_timer(2.6).timeout
+	cam.voltar()
+
+
+## Os raios de sol da vitória: fatias douradas que giram devagar atrás da faixa e somem.
+class RaiosDeVitoria extends Control:
+	var _t := 0.0
+	var _a := 0.0
+
+	func _init() -> void:
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		create_tween().tween_property(self, "_a", 1.0, 0.6)
+
+	func sumir() -> void:
+		var t := create_tween()
+		t.tween_property(self, "_a", 0.0, 0.6)
+		t.tween_callback(queue_free)
+
+	func _process(d: float) -> void:
+		_t += d
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := Vector2(960, 470)
+		for k in 16:
+			var a0 := _t * 0.25 + TAU * float(k) / 16.0
+			var a1 := a0 + TAU / 40.0
+			var pts := PackedVector2Array([c, c + Vector2(cos(a0), sin(a0)) * 1400.0, c + Vector2(cos(a1), sin(a1)) * 1400.0])
+			draw_colored_polygon(pts, Color(1.0, 0.82, 0.4, 0.07 * _a))
+		for k in 6:
+			draw_circle(c, 260.0 - k * 36.0, Color(1.0, 0.86, 0.5, 0.03 * _a))
 
 
 # ======================================================================

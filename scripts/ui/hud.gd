@@ -332,6 +332,36 @@ func limpar_placar() -> void:
 	placar(0, 1)
 	luz(0)
 	impeto(0, false)
+	combo(0)
+
+
+var _combo: Label
+var _combo_n := 0
+
+## O COMBO da volta: quantas cartas dispararam uma atrás da outra (some quando quebra). `marco`: chegou a um
+## múltiplo de 4 (a Procissão ganhou Fervor): a faixa pula e brilha.
+func combo(n: int, marco := false) -> void:
+	if _combo == null:
+		_combo = Estilo.rotulo_sombra("", Estilo.F_MEDIA, Estilo.UI_OURO_CLARO, true)
+		_combo.position = Vector2(560, 172)
+		_combo.size = Vector2(250, 48)
+		_combo.pivot_offset = Vector2(60, 24)
+		_combo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_combo)
+	if n <= 1:
+		if _combo_n > 1:
+			var t := _combo.create_tween()
+			t.tween_property(_combo, "modulate:a", 0.0, 0.25)
+		_combo_n = n
+		return
+	_combo_n = n
+	_combo.text = "COMBO ×%d" % n
+	_combo.modulate = Color(1, 1, 1, 1)
+	var cor := Color("#ffe49a") if marco else Estilo.UI_OURO_CLARO
+	_combo.add_theme_color_override("font_color", cor)
+	var t2 := _combo.create_tween()
+	t2.tween_property(_combo, "scale", Vector2.ONE * (1.5 if marco else 1.15), 0.06)
+	t2.tween_property(_combo, "scale", Vector2.ONE, 0.12)
 
 
 func impeto(n: int, mostrar := true) -> void:

@@ -43,6 +43,8 @@ func _enter_tree() -> void:
 		for acao in InputMap.get_actions():
 			InputMap.action_erase_events(acao)
 		AudioServer.set_bus_mute(0, true)
+		# sem foco o quanto antes: quem roda o teste está usando outro programa (tools/rodar_sem_foco.sh)
+		get_window().unfocusable = true
 
 
 func _ready() -> void:

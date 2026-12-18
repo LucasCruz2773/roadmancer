@@ -24,7 +24,26 @@ var progresso := {
 	"constelacoes": {},
 	"recorde_luz": 0,
 	"vitorias": 0,
+	"jornadas": 0, ## jornadas terminadas (a primeira é sempre no Estágio I)
+	"centelhas": 0, ## a moeda de fora da jornada (Acampamento)
+	"melhorias": {}, ## melhoria do Acampamento -> nível comprado
+	"amuleto_partida": "", ## o amuleto pago para levar na próxima jornada (gasta ao partir)
+	"estagios": {}, ## guia -> maior Estágio liberado (1 a 5)
 }
+
+## O Acampamento: o que as Centelhas compram fora da jornada (fica para sempre). Cada nível custa o seu preço.
+const MELHORIAS := {
+	"terreno": {"nome": "Terra Fértil", "custos": [6, 12, 20],
+		"texto": "A jornada começa com Terrenos já na estrada (Floresta, Campo de Trigo e Rio, um por nível)."},
+	"jogadas": {"nome": "Mãos Firmes", "custos": [10, 24],
+		"texto": "+1 carta posta na estrada por Etapa, por nível."},
+	"ouro": {"nome": "Bolsa de Partida", "custos": [4, 8, 14],
+		"texto": "+2 Ouro no começo da jornada, por nível."},
+	"redesenho": {"nome": "Olho de Cartógrafo", "custos": [8],
+		"texto": "+1 redesenho por Etapa."},
+}
+## O amuleto para levar (pago a cada jornada): o preço pela raridade (os Lendários não vão).
+const PRECO_AMULETO_PARTIDA := [5, 8, 12]
 
 
 var preferencias := {
@@ -93,9 +112,97 @@ func apagar_jornada() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQUIVO_JORNADA))
 
 
-func nova_run(guia: String, semente := 0) -> Run:
-	run = Run.nova(guia, semente, desbloqueios())
+## Uma jornada nova. `estagio` -1: o maior liberado para o guia (a primeira jornada é sempre no I). O que foi
+## comprado no Acampamento entra, e o amuleto de partida é gasto.
+func nova_run(guia: String, semente := 0, estagio := -1) -> Run:
+	if estagio < 1:
+		estagio = estagio_liberado(guia) if semente == 0 else 2
+	var extras := {"estagio": estagio}
+	for m in MELHORIAS:
+		extras[m] = nivel_melhoria(m)
+	var amuleto := String(progresso["amuleto_partida"])
+	if amuleto != "" and semente == 0:
+		extras["amuleto"] = amuleto
+		progresso["amuleto_partida"] = ""
+		salvar()
+	run = Run.nova(guia, semente, desbloqueios(), extras)
 	return run
+
+
+# ======================================================================
+# Estágios e Acampamento (Centelhas)
+# ======================================================================
+
+func estagio_liberado(guia: String) -> int:
+	if int(progresso["jornadas"]) == 0:
+		return 1
+	return clampi(int((progresso["estagios"] as Dictionary).get(guia, 1)), 1, Run.ESTAGIOS.size())
+
+
+func nivel_melhoria(id: String) -> int:
+	return int((progresso["melhorias"] as Dictionary).get(id, 0))
+
+
+## O preço do próximo nível (-1: já está no máximo).
+func custo_melhoria(id: String) -> int:
+	var custos: Array = MELHORIAS[id]["custos"]
+	var n := nivel_melhoria(id)
+	return int(custos[n]) if n < custos.size() else -1
+
+
+func comprar_melhoria(id: String) -> bool:
+	var c := custo_melhoria(id)
+	if c < 0 or int(progresso["centelhas"]) < c:
+		return false
+	progresso["centelhas"] = int(progresso["centelhas"]) - c
+	(progresso["melhorias"] as Dictionary)[id] = nivel_melhoria(id) + 1
+	salvar()
+	return true
+
+
+func preco_amuleto_partida(id: String) -> int:
+	var rar := int(Cartas.AMULETOS[id]["rar"])
+	return int(PRECO_AMULETO_PARTIDA[rar]) if rar < PRECO_AMULETO_PARTIDA.size() else -1
+
+
+## Paga um amuleto para levar na próxima jornada (troca o que estava escolhido: devolve as Centelhas dele).
+func comprar_amuleto_partida(id: String) -> bool:
+	var p := preco_amuleto_partida(id)
+	if p < 0:
+		return false
+	var antes := String(progresso["amuleto_partida"])
+	var devolve := preco_amuleto_partida(antes) if antes != "" else 0
+	if int(progresso["centelhas"]) + devolve < p:
+		return false
+	progresso["centelhas"] = int(progresso["centelhas"]) + devolve - p
+	progresso["amuleto_partida"] = id
+	salvar()
+	return true
+
+
+## Quantas Centelhas a jornada rende: 2 por Limiar vencido, 1 por Covil vencido e, vencendo o Guardião, 5 e mais
+## 1 por Estágio acima do I.
+static func centelhas_da_jornada(r: Run, vitoria: bool) -> int:
+	var n := 2 * r.etapas_vencidas + r.covis_vencidos
+	if vitoria:
+		n += 5 + (r.estagio - 1)
+	return n
+
+
+## O fim da jornada: soma as Centelhas, conta a jornada e, vencendo, libera o próximo Estágio do guia.
+## Devolve {"centelhas": ganhas, "total": saldo, "estagio_novo": 0 ou o Estágio liberado}.
+func registrar_fim(r: Run, vitoria: bool) -> Dictionary:
+	var ganhas := centelhas_da_jornada(r, vitoria)
+	progresso["centelhas"] = int(progresso["centelhas"]) + ganhas
+	progresso["jornadas"] = int(progresso["jornadas"]) + 1
+	var novo := 0
+	var estagios: Dictionary = progresso["estagios"]
+	var atual := int(estagios.get(r.guia, 1))
+	if vitoria and r.estagio >= atual and atual < Run.ESTAGIOS.size():
+		novo = atual + 1
+		estagios[r.guia] = novo
+	salvar()
+	return {"centelhas": ganhas, "total": int(progresso["centelhas"]), "estagio_novo": novo}
 
 
 func desbloqueios() -> Dictionary:

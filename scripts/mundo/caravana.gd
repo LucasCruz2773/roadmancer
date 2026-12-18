@@ -14,6 +14,11 @@ const FRENTE_CAVALO := 1.75 ## distância do centro da carroça até o cavalo (m
 const ATRAS_ESCOLTA := 1.25
 ## Onde a escolta pode pisar: dentro da ilha (a pedra vai até 5,6 m do centro; sobra uma margem).
 const LIMITE_ILHA := 4.9
+## A praça da Fogueira: o chão (o alto do bloco da praça, Tabuleiro._praca), a meia-largura que dá para usar e
+## quanto o duelo fica na frente do fogo (para o lado da câmera).
+const CHAO_PRACA := -0.35
+const MEIA_PRACA := 2.2
+const FRENTE_DA_FOGUEIRA := 1.9
 ## A velocidade em que o desenho anda sem patinar (metros por segundo, no ritmo normal da folha).
 const PASSO_ESCOLTA := 1.0
 const PASSO_CAVALO := 1.4
@@ -254,65 +259,41 @@ func posicao_escolta() -> Vector3:
 	return escolta.global_position
 
 
-## O combate começa: a escolta vai para um lugar à vista, perto da caravana (do lado que dá para a câmera, do
-## lado de dentro da ilha, atrás da carroça ou na frente do cavalo), e o monstro fica ao lado dela na tela, a
-## `longe` metros. Os dois lugares são escolhidos juntos: em cima da ilha e o mais longe possível (na tela) da
-## carroça, do cavalo e da Fogueira, para o duelo não ficar escondido. Devolve o lugar da escolta; o do
-## monstro fica em `lugar_monstro`.
+## O combate começa: a briga é na praça, na frente da Fogueira (longe da carroça e das peças das casas, que
+## escondiam os desenhos). A escolta desce da estrada até o lado da praça mais perto da caravana; o monstro fica
+## do outro lado, a `longe` metros dela (os dois de perfil para a câmera, com o fogo atrás). Devolve o lugar da
+## escolta; o do monstro fica em `lugar_monstro`.
 func ir_ao_duelo(longe := 2.0) -> Vector3:
 	_encarando = true
 	_repouso = "guarda"
 	var cam := get_viewport().get_camera_3d()
-	var d := direcao
-	var lado := Vector3(-d.z, 0.0, d.x)
-	var c := global_position
 	var direita := Vector3.RIGHT
+	var para_camera := Vector3.BACK
 	if cam:
 		direita = cam.global_basis.x
 		direita.y = 0.0
 		direita = direita.normalized()
-	var evitar: Array[Vector3] = [c, cavalo.global_position]
-	if tabuleiro and tabuleiro.fogueira:
-		evitar.append(tabuleiro.fogueira.global_position)
-	var lugares := [c + lado * 1.9, c - lado * 1.9, c - d * 2.7, c + d * 3.9, c - d * 2.2 + lado * 1.6,
-		c - d * 2.2 - lado * 1.6]
-	var melhor := c - d * ATRAS_ESCOLTA
-	var melhor_monstro := melhor + direita * longe
-	var nota := -INF
-	for p: Vector3 in lugares:
-		if not _na_ilha(p):
-			continue
-		for sinal in [1.0, -1.0]:
-			var m: Vector3 = p + direita * sinal * longe
-			if not _na_ilha(m):
-				continue
-			var n := minf(_folga_na_tela(cam, p, evitar), _folga_na_tela(cam, m, evitar))
-			# na frente da carroça (mais perto da câmera) ganha um pouco
-			if cam and cam.global_position.distance_to(p) < cam.global_position.distance_to(c):
-				n += 12.0
-			if n > nota:
-				nota = n
-				melhor = p
-				melhor_monstro = m
-	lugar_monstro = melhor_monstro
-	escolta.create_tween().tween_property(escolta, "global_position", melhor, 0.22).set_trans(Tween.TRANS_SINE)
+		para_camera = cam.global_basis.z
+		para_camera.y = 0.0
+		para_camera = para_camera.normalized()
+	var f := tabuleiro.fogueira.global_position if tabuleiro and tabuleiro.fogueira else Vector3.ZERO
+	var base := Vector3(f.x, CHAO_PRACA, f.z) + para_camera * FRENTE_DA_FOGUEIRA
+	var sinal := 1.0 if (global_position - f).dot(direita) >= 0.0 else -1.0
+	var meia := minf(longe * 0.5, MEIA_PRACA)
+	var lugar := base + direita * sinal * meia
+	lugar_monstro = base - direita * sinal * meia
+	escolta.virar_para(lugar - escolta.global_position)
 	escolta.tocar("anda")
-	return melhor
+	var t := escolta.create_tween()
+	t.tween_property(escolta, "global_position", lugar, 0.45).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(func() -> void:
+		escolta.virar_para(lugar_monstro - lugar)
+		escolta.tocar(_repouso))
+	return lugar
 
 
 func _na_ilha(p: Vector3) -> bool:
 	return absf(p.x) <= LIMITE_ILHA and absf(p.z) <= LIMITE_ILHA
-
-
-## A menor distância na tela (pixels do render) de `p` até os pontos de `evitar`.
-func _folga_na_tela(cam: Camera3D, p: Vector3, evitar: Array[Vector3]) -> float:
-	if cam == null:
-		return 0.0
-	var tela := cam.unproject_position(p)
-	var menor := INF
-	for e in evitar:
-		menor = minf(menor, tela.distance_to(cam.unproject_position(e)))
-	return menor
 
 
 # ======================================================================

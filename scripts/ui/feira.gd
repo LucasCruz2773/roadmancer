@@ -138,11 +138,11 @@ func _atualizar() -> void:
 		cv.scale = Vector2.ONE * ESCALA_CARTA
 		cv.pivot_offset = Vector2(CartaVisual.TAM.x * 0.5, 0)
 		cv.position = Vector2(120 + k * 290, VARAL_Y + 28 - 0.0)
-		cv.apagada = run.ouro < Cartas.preco(id)
+		cv.apagada = run.ouro < run.preco_carta(id)
 		cv.clicada.connect(func(_c: CartaVisual) -> void: _comprar_carta(k))
 		add_child(cv)
 		var etiqueta := Etiqueta.new()
-		etiqueta.preco = Cartas.preco(id)
+		etiqueta.preco = run.preco_carta(id)
 		etiqueta.cara = run.ouro < etiqueta.preco
 		etiqueta.position = Vector2(CartaVisual.TAM.x * 0.5 - 50, CartaVisual.TAM.y + 6)
 		cv.add_child(etiqueta)

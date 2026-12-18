@@ -189,6 +189,53 @@ static func chuva(pai: Node3D, pos: Vector3, caixa := Vector3(1.0, 0.1, 0.7), du
 		"cores": [Color("#d8ecff"), Color(0.7, 0.8, 0.9, 0.0)]})
 
 
+## Faíscas de metal: o aparo (dourado-branco) ou o golpe que entra (vermelho). Pixels rápidos que voam e caem.
+static func faiscas_de_aco(pai: Node3D, pos: Vector3, cor := Color("#fff3c4"), quantidade := 22) -> void:
+	rajada(pai, pos, {"quantidade": quantidade, "vida": 0.42, "tamanho": 0.05, "brilho": true, "explosao": 1.0,
+		"vel": Vector2(2.2, 4.2), "espalhar": 180.0, "gravidade": Vector3(0, -7.0, 0), "raio": 0.08, "freio": 2.0,
+		"escala_ini": 1.0, "escala_fim": 0.3, "cores": [Color.WHITE, cor, Color(cor.darkened(0.5), 0.0)]})
+
+
+static var _tex_corte: ImageTexture
+
+## Um corte em arco (a espada da escolta ou a garra do monstro): um crescente de pixel que risca e some.
+## `angulo` gira o arco na tela (graus); `espelhar` vira para o outro lado.
+static func corte(pai: Node3D, pos: Vector3, cor := Color("#fff6d8"), angulo := 0.0, espelhar := false,
+		tamanho := 1.4) -> void:
+	if _tex_corte == null:
+		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		for y in 32:
+			for x in 32:
+				var d := Vector2(x - 8.0, y - 16.0)
+				var r := d.length()
+				var dentro := r >= 11.0 and r <= 15.0 and d.x > -2.0
+				var corpo := r >= 12.0 and r <= 14.0 and d.x > 1.0
+				if corpo:
+					img.set_pixel(x, y, Color.WHITE)
+				elif dentro:
+					img.set_pixel(x, y, Color(1, 1, 1, 0.55))
+		_tex_corte = ImageTexture.create_from_image(img)
+	var s := Sprite3D.new()
+	s.texture = _tex_corte
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	s.shaded = false
+	s.no_depth_test = true
+	s.render_priority = 6
+	s.modulate = Color(cor * 1.6, 1.0)
+	s.pixel_size = tamanho / 32.0
+	s.flip_h = espelhar
+	s.rotation.z = deg_to_rad(angulo)
+	s.position = pos
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(s)
+	var t := s.create_tween().set_parallel()
+	t.tween_property(s, "scale", Vector3.ONE * 1.25, 0.16).from(Vector3.ONE * 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(s, "modulate:a", 0.0, 0.18).set_delay(0.04)
+	t.chain().tween_callback(s.queue_free)
+
+
 ## Uma baforada de névoa (o monstro sai da Bruma).
 static func baforada(pai: Node3D, pos: Vector3, tamanho := 1.0) -> void:
 	rajada(pai, pos + Vector3(0, 0.25, 0), {"quantidade": 14, "vida": 1.8, "tamanho": 1.1 * tamanho, "redonda": true,

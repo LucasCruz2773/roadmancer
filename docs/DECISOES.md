@@ -208,3 +208,34 @@ figura anda para longe e a de frente quando vem direto para a câmera (o mercado
   The Witcher, a biblioteca de cartas de Slay the Spire): um livro de couro negro com marcadores de capítulo;
   na esquerda o índice ilustrado, na direita a carta escolhida grande, com os números, a regra e uma linha de
   lenda. As lendas (`Grimorio.LENDAS`) são texto de clima, para a equipe reescrever à vontade.
+
+### A lista de ajustes de 18/12
+- **Ícones da equipe** (folha gerada por eles, `arte/icones`): amuletos e HUD em 32x32. É o padrão de design de
+  todo ícone novo.
+- **A luta é na praça, na frente da Fogueira** (antes, perto da carroça: as peças das casas cobriam os desenhos e
+  o lobo atravessava a carroça). O bote do monstro para ao encostar na escolta. O aparo tem faíscas, o arco da
+  espada, empurrão e um instante parado; o golpe que entra risca a escolta e a empurra; o contra-ataque corta
+  duas vezes. A tecla de aparar (ESPAÇO; W no salto) fica à mostra em cima da escolta e acende na hora certa.
+- **Feira**: a câmera não gira com o mercador aberto; a barraca ganhou prateleiras, bandeirinhas, coisas
+  penduradas, velas, tapete e barril.
+- **Vitória e derrota** têm cena própria antes do painel (vitória: raios de sol, fogos, a Bruma recua;
+  derrota: a Bruma engole a ilha, a luz cai, a escolta cai).
+- **Login minimalista**: só o logo no escuro, a luz nasce na lanterna e enche as letras; uma tecla e o menu
+  aparece. (A ilha nascendo da Bruma saiu da tela de início.)
+- **Progressão fora da jornada (muda o GDD, que dizia "nada de poder permanente")**: a equipe pediu uma moeda
+  de fora da jornada. São as **Centelhas** (2 por Limiar vencido, 1 por Covil vencido, 5 por Guardião e mais 1
+  por Estágio acima do I). No **Acampamento** compram, para sempre: Terra Fértil (a jornada começa com até 3
+  Terrenos na estrada), Mãos Firmes (até +2 cartas por Etapa), Bolsa de Partida (até +6 Ouro) e Olho de
+  Cartógrafo (+1 redesenho); e, a cada jornada, um amuleto para levar (5/8/12 Centelhas; os Lendários não vão).
+- **Cinco Estágios por guia** (I Primeira Luz: Limiares ×0,7, 4 Lanternas, +2 Ouro; II Vale das Lanternas: o
+  GDD; III Bruma Espessa: ×1,15 e uma casa já devorada; IV Noite dos Covis: ×1,3, Covis com +1 de Força e a
+  Feira +1 Ouro; V Coração da Bruma: ×1,5, 2 Lanternas e metade do Ouro do Excedente). A primeira jornada é
+  sempre no I; vencer um Estágio libera o próximo para o guia. Os números são o primeiro corte, para ajustar
+  depois de jogar.
+- **COMBO**: cartas que disparam uma atrás da outra (casa vazia, calada ou devorada quebra). A cada 4 seguidas o
+  Fervor multiplica (×1,1, ×1,2, ×1,3, ×1,4). O HUD mostra "COMBO ×N". As regras do GDD (o exemplo de 756/504)
+  continuam conferidas sem combo.
+- **Cartas novas**: Vinhedo (Terreno: +1 Fervor por Vila vizinha), Ruínas Antigas (Terreno: +3 Brilho por casa
+  devorada), Acampamento (Povoado: +3 Fervor depois de um Covil vencido) e Poço dos Desejos (Maravilha: +1 Ouro;
+  ×1,5 Fervor com 10+ Ouro). Entram na Feira e no Grimório como as outras.
+

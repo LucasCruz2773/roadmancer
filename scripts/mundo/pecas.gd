@@ -50,6 +50,10 @@ static func construir(id: String) -> Node3D:
 		"relogio": _relogio(r)
 		"obelisco": _obelisco(r)
 		"arvore": _arvore_mundo(r)
+		"vinhedo": _vinhedo(r)
+		"ruinas": _ruinas(r)
+		"acampamento": _acampamento(r)
+		"poco": _poco(r)
 		_: _marco(r, Cartas.cor(id) if Cartas.existe(id) else Color.WHITE)
 	return r
 
@@ -757,3 +761,80 @@ static func _arvore_mundo(r: Node3D) -> void:
 	for p in [Vector3(-0.25, 1.0, 0.42), Vector3(0.3, 1.25, 0.38), Vector3(0.05, 0.95, 0.5)]:
 		Kit.esfera(d, 0.035, p, fruto, 1.0, 4)
 	Kit.luz(r, Vector3(0, 1.0, 0.5), Color("#ffe9a8"), 0.5, 2.0)
+
+
+# ======================================================================
+# as cartas novas (Vinhedo, Ruínas Antigas, Acampamento, Poço dos Desejos)
+# ======================================================================
+
+## Vinhedo: fileiras de parreiras em estacas, com cachos roxos, e um lagar de madeira no fundo.
+static func _vinhedo(r: Node3D) -> void:
+	var folha := Kit.cor(Color("#3f6a34"))
+	var uva := Kit.cor(Color("#5a2a6e"))
+	var estaca := Kit.mat("madeira_escura")
+	for k in 3:
+		var z := -0.42 + k * 0.32
+		var d := Kit.dobra(r, Vector3(0, 0, z), -1.0 if k < 2 else 1.0, k)
+		Kit.caixa(d, Vector3(1.5, 0.012, 0.012), Vector3(0, 0.3, 0), estaca)
+		for x in [-0.66, -0.22, 0.22, 0.66]:
+			Kit.cilindro(d, 0.015, 0.015, 0.34, Vector3(x, 0, 0), estaca, 4)
+		for x in [-0.44, 0.0, 0.44]:
+			Kit.esfera(d, 0.11, Vector3(x, 0.24, 0), folha, 1.0, 5)
+			Kit.esfera(d, 0.04, Vector3(x + 0.06, 0.17, 0.06), uva, 1.1, 4)
+	var l := Kit.dobra(r, Vector3(0.74, 0, -0.5), -1.0, 3)
+	Kit.cilindro(l, 0.14, 0.12, 0.2, Vector3.ZERO, Kit.mat("madeira"), 7)
+	Kit.cilindro(l, 0.145, 0.145, 0.02, Vector3(0, 0.08, 0), Kit.cor(Color("#3a373e")), 7)
+
+
+## Ruínas Antigas: colunas quebradas e um arco caído, com musgo e uma luz fria de Bruma no meio.
+static func _ruinas(r: Node3D) -> void:
+	var pedra := Kit.mat("pedra_parede")
+	var musgo := Kit.cor(Color("#3d5a3a"))
+	var alturas := [0.62, 0.38, 0.5, 0.24]
+	var lugares := [Vector3(-0.6, 0, -0.35), Vector3(-0.2, 0, -0.45), Vector3(0.25, 0, -0.4), Vector3(0.62, 0, -0.3)]
+	for k in 4:
+		var d := Kit.dobra(r, lugares[k], -1.0, k)
+		Kit.cilindro(d, 0.09, 0.1, float(alturas[k]), Vector3.ZERO, pedra, 6)
+		Kit.caixa(d, Vector3(0.24, 0.05, 0.24), Vector3(0, 0.0, 0), pedra)
+		Kit.esfera(d, 0.05, Vector3(0.05, float(alturas[k]) * 0.4, 0.08), musgo, 1.2, 4)
+	var arco := Kit.dobra(r, Vector3(0.0, 0, 0.15), 1.0, 4)
+	Kit.caixa(arco, Vector3(0.7, 0.1, 0.14), Vector3(0, 0.05, 0), pedra, Vector3(0, 0.25, 0.12))
+	Kit.esfera(r, 0.05, Vector3(0.0, 0.28, -0.1), Kit.luz_mat(Color("#9fd8e8"), 1.6), 1.0, 4)
+
+
+## Acampamento: duas tendas de lona, a fogueirinha acesa entre elas e um troféu de caça pendurado.
+static func _acampamento(r: Node3D) -> void:
+	var lona := Kit.mat("lona", Color(0.78, 0.7, 0.58))
+	var lona2 := Kit.mat("lona", Color(0.6, 0.52, 0.44))
+	for k in 2:
+		var x := -0.5 + k * 1.0
+		var d := Kit.dobra(r, Vector3(x, 0, -0.3), -1.0, k)
+		Kit.cone(d, 0.34, 0.5, Vector3(0, 0.0, 0), lona if k == 0 else lona2, 4, Vector3(0, PI * 0.25, 0))
+		Kit.caixa(d, Vector3(0.12, 0.2, 0.02), Vector3(0, 0.1, 0.25), Kit.cor(Color("#2a1e16")))
+	var f := Kit.dobra(r, Vector3(0, 0, 0.12), 1.0, 2)
+	for a in 5:
+		var ang := TAU * float(a) / 5.0
+		Kit.esfera(f, 0.04, Vector3(cos(ang) * 0.12, 0.02, sin(ang) * 0.12), Kit.mat("rocha"), 0.8, 4)
+	Kit.cone(f, 0.07, 0.16, Vector3(0, 0.02, 0), Kit.luz_mat(Color("#ffb04a"), 3.0), 5)
+	Kit.luz(f, Vector3(0, 0.2, 0), Color("#ffb260"), 0.7, 1.6)
+	var t := Kit.dobra(r, Vector3(0.0, 0, -0.55), -1.0, 3)
+	Kit.cilindro(t, 0.015, 0.015, 0.6, Vector3(0, 0, 0), Kit.mat("madeira_escura"), 4)
+	Kit.esfera(t, 0.07, Vector3(0, 0.56, 0.02), Kit.cor(Color("#cfc8b4")), 0.9, 5)
+
+
+## Poço dos Desejos: o poço de pedra com telhadinho, o balde e moedas brilhando no fundo d'água.
+static func _poco(r: Node3D) -> void:
+	var pedra := Kit.mat("pedra_parede")
+	var d := Kit.dobra(r, Vector3(0, 0, -0.15), -1.0, 0)
+	Kit.cilindro(d, 0.28, 0.3, 0.24, Vector3.ZERO, pedra, 8)
+	Kit.cilindro(d, 0.22, 0.22, 0.02, Vector3(0, 0.2, 0), Kit.agua(Color.WHITE, Vector2(0.0, 0.03)), 8)
+	for k in 3:
+		Kit.cilindro(d, 0.03, 0.03, 0.01, Vector3(-0.08 + k * 0.08, 0.215, 0.04 * (k - 1)), Kit.luz_mat(Color("#ffd27a"), 2.0), 6)
+	var t := Kit.dobra(r, Vector3(0, 0, -0.15), -1.0, 1)
+	for x in [-0.27, 0.27]:
+		Kit.cilindro(t, 0.025, 0.025, 0.62, Vector3(x, 0.0, 0), Kit.mat("madeira_escura"), 4)
+	Kit.caixa(t, Vector3(0.7, 0.04, 0.5), Vector3(0, 0.64, 0), Kit.cor(Color("#6a2028")), Vector3(0.0, 0.0, 0.0))
+	Kit.caixa(t, Vector3(0.56, 0.02, 0.02), Vector3(0, 0.48, 0), Kit.mat("madeira"))
+	Kit.cilindro(t, 0.05, 0.045, 0.08, Vector3(0.1, 0.32, 0), Kit.mat("madeira"), 6)
+	_pedra(r, Vector3(-0.6, 0, 0.3), 0.07, 2)
+	_arbusto(r, Vector3(0.62, 0, 0.32), 0.12, 2)

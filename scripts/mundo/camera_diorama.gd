@@ -79,12 +79,6 @@ func girando() -> bool:
 	return absf(_giro_alvo - giro) > 0.05
 
 
-## Uma distância qualquer, já no lugar (a tela de início põe a ilha bem ao longe).
-func fixar_distancia(d: float) -> void:
-	distancia = d
-	_distancia_alvo = d
-
-
 ## Zoom: 0 = perto, 1 = normal, 2 = longe.
 func aproximar(nivel: int) -> void:
 	_distancia_alvo = DISTANCIAS[clampi(nivel, 0, DISTANCIAS.size() - 1)]
