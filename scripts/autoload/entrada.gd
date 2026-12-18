@@ -50,9 +50,10 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	if em_teste_automatico():
 		_janela_de_teste.call_deferred()
-	elif OS.has_feature("editor"):
-		# aberto pelo editor: a janela do jogo vem para a frente e pega o foco (com o Stage Manager do Mac ligado,
-		# ela podia nascer atrás do editor ou na fileira do lado, como se tivesse minimizado)
+	elif OS.has_feature("editor") and not OS.has_feature("embedded_in_editor") and DisplayServer.get_name() != "embedded":
+		# aberto pelo editor: abre maximizado numa janela própria (window/size/mode.editor=2: maximizado o editor não
+		# embute o jogo na aba Game, e não é a tela cheia do Mac, que troca de mesa e parecia minimizar), vem
+		# para a frente e pega o foco
 		_trazer_para_frente.call_deferred()
 
 

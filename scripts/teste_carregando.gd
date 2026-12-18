@@ -1,5 +1,6 @@
 extends Control
-## Mostra a tela de carregamento no teste automático (normalmente ela some no teste) e tira dois prints.
+## Mostra a tela de carregamento (o logo se enchendo de luz) no teste automático (normalmente ela some no
+## teste) e tira um print no meio do carregamento.
 ##   Godot --path . --audio-driver Dummy res://scenes/testes/teste_carregando.tscn -- --captura=<pasta>
 
 func _ready() -> void:
@@ -7,7 +8,6 @@ func _ready() -> void:
 	var tela: Control = Carregando._tela
 	tela.visible = true
 	tela.modulate.a = 1.0
-	tela.set("dica", Carregando.DICAS[1])
 	tela.set("progresso_alvo", 0.45)
 	if pasta == "":
 		return
