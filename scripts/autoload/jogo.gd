@@ -57,7 +57,9 @@ var preferencias := {
 
 func _ready() -> void:
 	carregar()
-	_aplicar_preferencias()
+	# rodando pelo editor (F5), a janela fica como abriu (em janela, na frente): a tela cheia do Mac troca de
+	# mesa e parecia que o jogo minimizava. O jogo exportado abre em tela cheia (a preferência vale).
+	_aplicar_preferencias(not OS.has_feature("editor"))
 
 
 func preferencia(nome: String, valor: Variant) -> void:
@@ -70,9 +72,9 @@ func pref(nome: String) -> Variant:
 	return preferencias.get(nome)
 
 
-func _aplicar_preferencias() -> void:
+func _aplicar_preferencias(janela := true) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, float(preferencias["volume"]))))
-	if Entrada.em_teste_automatico():
+	if Entrada.em_teste_automatico() or not janela:
 		return
 	var w := get_window()
 	var cheia := w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN

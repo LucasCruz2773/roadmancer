@@ -51,7 +51,9 @@ como caça-níquel (Brilho × Fervor = Luz) e aparo no tempo certo nos Covis. Go
 ### Visual (3D com cara de pixel art, em diorama dark fantasy)
 - O mundo 3D renderiza num SubViewport de 640x360 ampliado 3x (pixel de verdade); a interface é desenhada
   para 1920x1080 com "pixel" de 3 px (cartas: 2 px). Zoom = distância da câmera (`CameraDiorama.aproximar`),
-  nunca o tamanho do pixel. O jogo abre em tela cheia (F11 / Alt+Enter alternam).
+  nunca o tamanho do pixel. O jogo exportado abre em tela cheia (F11 / Alt+Enter alternam); rodando pelo editor
+  (F5) abre em janela, na frente e com foco (`window/size/mode.editor=0`): a tela cheia do Mac troca de mesa e,
+  com o Stage Manager, parecia que o jogo minimizava.
 - `CameraDiorama`: perspectiva de lente fechada (30°), 41° para baixo, **olhando a ilha de frente** (giro 0: a
   estrada corre de lado e para cima/baixo na tela, como os sprites da equipe foram desenhados), gira 90° com
   Q/E, tilt-shift (DOF),
